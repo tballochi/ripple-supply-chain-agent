@@ -6,6 +6,10 @@
 A supply chain disruption agent on a <a href="https://relatedb.ai">Relate</a> graph.</p>
 
 <p align="center">
+<a href="https://ripple-supply-chain.streamlit.app"><img src="https://static.streamlit.io/badges/streamlit_badge_black_white.svg" alt="Open the live demo in Streamlit" height="32"></a>
+</p>
+
+<p align="center">
 <a href="https://github.com/tballochi/ripple-supply-chain-agent/actions/workflows/tests.yml"><img src="https://github.com/tballochi/ripple-supply-chain-agent/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
 · <b>Live demo:</b> <a href="https://ripple-supply-chain.streamlit.app">ripple-supply-chain.streamlit.app</a> · <b>Video:</b> <i>coming soon</i> · Relate by Neo4j Hackathon
 </p>
@@ -74,6 +78,10 @@ The vector index finds incidents described without any port name; the full-text 
 above 90% when the embedding model is unavailable (checked in CI).
 
 ## Setup (5 commands)
+
+**No install needed to try it:** the live demo runs at
+**<https://ripple-supply-chain.streamlit.app>** (it may take a few seconds to wake up). To run it
+yourself:
 
 ```bash
 git clone https://github.com/tballochi/ripple-supply-chain-agent.git && cd ripple-supply-chain-agent

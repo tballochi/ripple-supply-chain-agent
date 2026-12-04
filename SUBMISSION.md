@@ -52,14 +52,14 @@ minute); in rule-based mode everything is instant.
 
 | Time | On screen | Say |
 |---|---|---|
-| 0:00 to 0:10 | Home page, the title | "When a port closes, who is hit three hops later? That answer isn't in any document. It's in the relationships." |
+| 0:00 to 0:10 | Home page, the title | "Baltimore's port closed for eleven weeks. The planner's question: who is hit, three hops later? Not in any document: in the relationships." |
 | 0:10 to 0:24 | Click **Port of Rotterdam closed for 3 days**. The verdict card. | "Ripple walks a Relate graph: 29 shipments late, 26 customers, $5.8 million of cargo later than they tolerate. Plain RAG on the same data finds one." |
 | 0:24 to 0:36 | **Graph vs plain RAG** tab | "Same data, same search: plain RAG finds 1 of 29, and none of the 9 customers hit through suppliers. Retrieval finds the start; relationships, the consequences." |
 | 0:36 to 0:50 | **Impact** tab, **The ripple** plays | "Here is the ripple, hop by hop: the vessels due there, their cargo, customers in eleven countries, then the companies they supply. And the way out: Hamburg." |
 | 0:50 to 0:58 | Open **Under the hood** | "No number comes from the LLM: three Cypher queries on Relate, a few milliseconds, replayable with Relate's CLI." |
 | 0:58 to 1:10 | Type **the ransomware attack in Korea** | "No port in the question: hybrid search finds the alert, the alert mentions Busan, the graph does the rest. Thirteen late. Plain RAG: none." |
 | 1:10 to 1:22 | Sidebar: **Your own data**, **Use the sample file** | "It's not just a demo graph: upload your own shipments as one CSV, and the same Cypher tells you which of your customers are hit." |
-| 1:22 to 1:40 | Claude Code, over MCP: who to call first, simulate the diversion, **save_plan** | "It's also an agent for other agents. Over MCP, Claude asks Ripple who to call first, simulates the diversion, and saves the plan to the graph." |
+| 1:22 to 1:40 | Claude Code, over MCP: who to call first, simulate the diversion, **save_plan** | "It's also an agent for other agents. Over MCP, Claude asks Ripple who to call first, Tessera Retail, compares five diversions, and saves the Hamburg plan to the graph." |
 | 1:40 to 1:50 | Back in the app, home, **Decision log**: the plan "saved by agent, via MCP" | "Back in the app, Claude's plan is already in the decision log: two agents, one Relate graph." |
 | 1:50 to 2:00 | Sidebar: **Network weak points** | "And before anything happens, it closes every port in turn: Rotterdam is the weakest link. Ripple, on Relate. Thanks." |
 

@@ -209,6 +209,13 @@ flowchart LR
 
 ## How Relate is used
 
+**Mode: directory store, embedded.** Relate runs as a Python library inside the app and the MCP
+server, with no server. The graph is committed as a directory store, `data/ripple.relate/`, with
+the readable JSON codec. Why: judges clone and run it with nothing to load, the graph can be read
+and diffed in git, and CI regenerates it and checks it matches. The app opens it read-only; the
+agent's memory and kept plans go to a writable copy (`.ripple/workspace.relate/`) that the app and
+MCP agents share, and an imported CSV becomes its own store under `.ripple/imports/`.
+
 Relate is visible in the app, not only behind it:
 
 - **Under the hood**, on every answer: the Cypher queries Relate ran, with their parameters, row counts

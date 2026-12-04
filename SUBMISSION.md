@@ -3,42 +3,42 @@
 ## 1. Devpost description (draft, under 400 words)
 
 ### Inspiration
-When a port closes, the first question is never "what do the news say about Rotterdam?" but
-"whose goods are on which ship, and who is waiting for them?". The answer is three to six hops
-away from the event: a graph question, and the test of connected context.
+When a port closes, the cost lands far away: Baltimore was shut for 11 weeks in 2024, and Red Sea
+attacks halved Suez trade the same year. The planner's question is not "what do the news say about
+Rotterdam?" but "whose goods are on which ship, and who is waiting for them?". The answer is three
+to seven hops from the event: a graph question, and the test of connected context.
 
 ### What it does
-Ripple takes a disruption in plain English ("Port of Rotterdam closed for 3 days", "the
-ransomware attack in Korea") and walks a Relate graph of ports, routes, vessels, shipments and
-customers. It draws the ripple on a world map, ranks every delayed shipment and affected customer,
-shows the exact path behind each one, follows the ripple up to three supplier tiers, takes
-follow-ups ("and if it lasts a week?") and simulates diverting vessels. A risk radar ranks today's
-news, real events from GDACS and Google News included; a weak-points page closes every port in turn
-to show where the network is fragile. A "Graph vs plain RAG" tab answers the same question with
-top-k retrieval over the same data as text: for Rotterdam, 29 delayed shipments versus 1.
+Ripple is an agent that follows a disruption through a Relate graph, hop by hop. Ask in plain
+English ("Port of Rotterdam closed for 3 days", "the ransomware attack in Korea"): it walks ports,
+routes, vessels, shipments, customers and the companies they supply, plays the ripple on an animated
+map, ranks every late shipment with the exact path behind it, and finds the best diversion. On the
+same data, plain RAG finds 1 late shipment where the graph finds 29. Upload your own shipments as a
+CSV and the same Cypher runs on your customers. Other agents use it too: over MCP, Claude analyzes,
+simulates and saves a plan, which appears in the app's decision log next to the people's plans.
+A risk radar reads today's real news; a weak-points page closes every port in turn.
 
 ### How we built it
 Python and the embedded Relate engine: multi-hop Cypher with path variables, variable-length
-SUPPLIES chains, date arithmetic, point distances, COLLECT subqueries, and full-text and vector
-indexes fused in one SEARCH query. Every answer lists the queries Relate ran, with a command to
-replay them in Relate's CLI. Free questions get LLM-written Cypher, refused unless EXPLAIN says
-read-only. An optional free LLM (Groq), a deterministic no-LLM mode, Streamlit and an MCP server
-with 12 tools. Claude Code helped as a coding assistant.
+SUPPLIES chains, date arithmetic, point distances, COLLECT subqueries, full-text and vector indexes
+fused in one SEARCH query, and a shared writable store that the app and MCP agents both write to.
+Every answer lists the queries Relate ran, replayable in Relate's CLI. Optional LLM (Groq) with a
+deterministic fallback, Streamlit, an MCP server with 13 tools. Claude Code helped as a coding
+assistant.
 
 ### Challenges we ran into
 Making the comparison with plain RAG fair rather than a strawman: the baseline gets every record
 as a document and the same hybrid search, and the vessel-outage case shows where it does well.
 
 ### Accomplishments that we're proud of
-Every answer is explainable by a path. Every one of the 30 ports gives a real answer. Retrieval is
-measured on 33 questions (100% hybrid, 91% without the embedding model). 185 tests run in CI,
-including one that regenerates the store and checks it matches the committed one.
+Every answer is explained by a path. Retrieval is measured on 33 questions (100% hybrid). 196 tests
+run in CI, including one that regenerates the store and checks it matches the committed one.
 
 ### What we learned
 Retrieval finds the starting point; relationships find the consequences.
 
 ### What's next for Ripple
-Live vessel positions, inventory buffers at customers, and plans that update vessel schedules.
+Live vessel positions (AIS), inventory buffers at customers, and plans that update vessel schedules.
 
 ## 2. Demo video script (2 minutes)
 
@@ -52,15 +52,16 @@ minute); in rule-based mode everything is instant.
 
 | Time | On screen | Say |
 |---|---|---|
-| 0:00 to 0:12 | Home page, the title | "When a port closes, who is hit three hops later? Which vessels, whose cargo, which customers. That answer isn't in any document. It's in the relationships." |
-| 0:12 to 0:30 | Click **Port of Rotterdam closed for 3 days**. The verdict card. | "Ripple walks a Relate graph: 29 shipments late, 26 customers, $5.8 million of cargo later than they tolerate. And on the same data, plain RAG finds one." |
-| 0:30 to 0:45 | **Graph vs plain RAG** tab | "That's the whole point. Same data, same search: plain RAG finds 1 shipment of 29, and none of the 9 customers hit through their suppliers. Retrieval finds the start; relationships find the consequences." |
-| 0:45 to 0:58 | **Impact** tab, **Impact map** | "One closure in Rotterdam, late cargo landing in eleven countries. In green, the way out." |
-| 0:58 to 1:10 | **Mitigation** tab, Hamburg preselected, **Save this plan** | "Divert to Hamburg: 13 shipments rescued, $2.9 million protected. I keep the plan; it is written back to the graph." |
-| 1:10 to 1:22 | Open **Under the hood** | "No number here comes from the language model. Three Cypher queries on Relate, a few milliseconds, and a command to replay each one with Relate's own CLI." |
-| 1:22 to 1:38 | Type **the ransomware attack in Korea** | "No port in the question. Hybrid search finds the news alert, the alert mentions Busan, the graph does the rest: 13 shipments late. Plain RAG: none." |
-| 1:38 to 1:48 | Sidebar: **Network weak points** | "Before anything happens: every port closed in turn, 91 queries in a fraction of a second. Rotterdam is the weakest link." |
-| 1:48 to 2:00 | Claude Code calls Ripple's MCP tools: "Rotterdam is closed for 3 days. Use Ripple: which customers do we call first, and why?" | "And it's an agent for other agents: twelve MCP tools, so Claude asks Ripple directly and gets the paths back. Ripple, on Relate. Thanks." |
+| 0:00 to 0:10 | Home page, the title | "When a port closes, who is hit three hops later? That answer isn't in any document. It's in the relationships." |
+| 0:10 to 0:24 | Click **Port of Rotterdam closed for 3 days**. The verdict card. | "Ripple walks a Relate graph: 29 shipments late, 26 customers, $5.8 million of cargo later than they tolerate. Plain RAG on the same data finds one." |
+| 0:24 to 0:36 | **Graph vs plain RAG** tab | "Same data, same search: plain RAG finds 1 of 29, and none of the 9 customers hit through suppliers. Retrieval finds the start; relationships, the consequences." |
+| 0:36 to 0:50 | **Impact** tab, **The ripple** plays | "Here is the ripple, hop by hop: the vessels due there, their cargo, customers in eleven countries, then the companies they supply. And the way out: Hamburg." |
+| 0:50 to 0:58 | Open **Under the hood** | "No number comes from the LLM: three Cypher queries on Relate, a few milliseconds, replayable with Relate's CLI." |
+| 0:58 to 1:10 | Type **the ransomware attack in Korea** | "No port in the question: hybrid search finds the alert, the alert mentions Busan, the graph does the rest. Thirteen late. Plain RAG: none." |
+| 1:10 to 1:22 | Sidebar: **Your own data**, **Use the sample file** | "It's not just a demo graph: upload your own shipments as one CSV, and the same Cypher tells you which of your customers are hit." |
+| 1:22 to 1:40 | Claude Code, over MCP: who to call first, simulate the diversion, **save_plan** | "It's also an agent for other agents. Over MCP, Claude asks Ripple who to call first, simulates the diversion, and saves the plan to the graph." |
+| 1:40 to 1:50 | Back in the app, home, **Decision log**: the plan "saved by agent, via MCP" | "Back in the app, Claude's plan is already in the decision log: two agents, one Relate graph." |
+| 1:50 to 2:00 | Sidebar: **Network weak points** | "And before anything happens, it closes every port in turn: Rotterdam is the weakest link. Ripple, on Relate. Thanks." |
 
 ## 3. Checklist: what you do yourself
 

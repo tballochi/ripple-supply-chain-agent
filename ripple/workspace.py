@@ -15,6 +15,9 @@ ports, shipments and customers:
     (:Plan)-[:DIVERTS_FROM]->(:Port)      the closed port
     (:Plan)-[:DIVERTS_TO]->(:Port)        the fallback port
     (:Plan)-[:RESCUES {before, after}]->(:Shipment)
+  A plan records who saved it (saved_by): a person in the app, or another
+  agent through the MCP server. Both write to the same graph, one writer at a
+  time, and each sees the other's plans in the decision log.
 
 If the committed data changes (python -m ripple.generate), the copy no longer
 matches it and is rebuilt from scratch, dropping its plans, episodes and live alerts.
@@ -154,14 +157,16 @@ def recall(port_codes: list, vessel_imos: list, limit: int = 5) -> list[dict]:
 
 # ---------------------------------------------------------------- decisions
 
-def save_plan(sim: dict, question: str) -> str:
-    """Keep a diversion (mitigation.simulate_diversion's output) as a Plan."""
+def save_plan(sim: dict, question: str, saved_by: str = "app", reason: str = "") -> str:
+    """Keep a diversion (mitigation.simulate_diversion's output) as a Plan.
+    saved_by says who kept it ("app", or "agent via MCP"); reason is optional."""
     plan_id = "P-" + uuid.uuid4().hex[:8]
     rescued = [{"shipment": r["shipment"], "before": r["delay_before"], "after": r["delay_after"]}
                for r in sim["shipments"] if r["delay_after"] < r["delay_before"]]
     _write("""
         MATCH (closed:Port {code: $closed}), (fallback:Port {code: $fallback})
         CREATE (pl:Plan {id: $id, question: $question, created_at: $at, days: $days,
+                         saved_by: $saved_by, reason: $reason,
                          shipments_rescued: $rescued_count, breaches_avoided: $breaches,
                          value_protected_usd: $value, extra_sea_km: $sea_km, extra_road_km: $road_km}),
                (pl)-[:DIVERTS_FROM]->(closed), (pl)-[:DIVERTS_TO]->(fallback)
@@ -170,7 +175,7 @@ def save_plan(sim: dict, question: str) -> str:
         MATCH (s:Shipment {id: row.shipment})
         CREATE (pl)-[:RESCUES {delay_before: row.before, delay_after: row.after}]->(s)
     """, {
-        "id": plan_id, "question": question, "at": datetime.now(UTC),
+        "id": plan_id, "question": question, "at": datetime.now(UTC), "saved_by": saved_by, "reason": reason,
         "closed": sim["closed"]["code"], "fallback": sim["fallback"]["code"], "days": sim["closed"]["days"],
         "rescued_count": len(rescued), "breaches": sim["breaches_avoided"],
         "value": sim["value_protected_usd"], "sea_km": sim["extra_sea_km"], "road_km": sim["extra_road_km"],
@@ -185,6 +190,7 @@ def list_plans() -> list[dict]:
     return _read("""
         MATCH (pl:Plan)-[:DIVERTS_FROM]->(closed:Port), (pl)-[:DIVERTS_TO]->(fallback:Port)
         RETURN pl.id AS id, pl.created_at AS created_at, pl.question AS question, pl.days AS days,
+               coalesce(pl.saved_by, 'app') AS saved_by, coalesce(pl.reason, '') AS reason,
                closed.name AS closed, fallback.name AS fallback,
                pl.shipments_rescued AS shipments_rescued, pl.breaches_avoided AS breaches_avoided,
                pl.value_protected_usd AS value_protected_usd,

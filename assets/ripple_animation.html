@@ -1,0 +1,166 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #000; color: #f2f2f2; font: 14px/1.4 Inter, system-ui, sans-serif; overflow: hidden; }
+  #wrap { position: relative; height: 100vh; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #panel { position: absolute; left: 14px; top: 12px; max-width: 46%; pointer-events: none; }
+  #hop { font: 500 12px "JetBrains Mono", ui-monospace, monospace; color: #3bd671; letter-spacing: .02em; min-height: 16px; }
+  #caption { font-size: 20px; font-weight: 700; letter-spacing: -.01em; margin-top: 2px; min-height: 28px; }
+  #counts { position: absolute; right: 14px; top: 12px; display: flex; gap: 22px; text-align: right; pointer-events: none; }
+  #counts b { display: block; font: 600 26px "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  #counts span { font-size: 12px; color: #9a9a9a; }
+  #counts .off { opacity: .25; transition: opacity .4s; }
+  #counts .on { opacity: 1; transition: opacity .4s; }
+  #replay { position: absolute; right: 14px; bottom: 12px; background: #0e0e0e; color: #f2f2f2; border: 1px solid #333;
+            border-radius: 6px; padding: 7px 12px; font: 600 13px Inter, sans-serif; cursor: pointer; }
+  #replay:hover { border-color: #3bd671; }
+  #legend { position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: #9a9a9a; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="panel"><div id="hop"></div><div id="caption"></div></div>
+  <div id="counts">
+    <div id="k1" class="off"><b id="n1">0</b><span>shipments late</span></div>
+    <div id="k2" class="off"><b id="n2">0</b><span>customers waiting</span></div>
+    <div id="k3" class="off"><b id="n3">0</b><span>hit via suppliers</span></div>
+  </div>
+  <div id="legend">White: later than the customer tolerates · grey: late, tolerated · dashed: companies hit through their suppliers</div>
+  <button id="replay">Replay</button>
+</div>
+<script>
+{
+const D = /*DATA*/null;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+let W = 0, H = 0, t0 = null, started = false;
+const LAT_TOP = 72, LAT_BOT = -50;
+function proj(lon, lat) {
+  // Equirectangular, cropped to the inhabited latitudes and centred on 10°E like the static map.
+  let x = lon - 10; if (x < -180) x += 360; if (x > 180) x -= 360;
+  const sx = W / 360, sy = H / (LAT_TOP - LAT_BOT), s = Math.min(sx, sy * 1.0);
+  const mw = 360 * s, mh = (LAT_TOP - LAT_BOT) * s;
+  return [(W - mw) / 2 + (x + 180) * s, (H - mh) / 2 + 20 + (LAT_TOP - lat) * s];
+}
+function size() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function land() {
+  ctx.fillStyle = '#111'; ctx.strokeStyle = '#343434'; ctx.lineWidth = .6;
+  for (const f of D.land.features) {
+    const g = f.geometry, polys = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates];
+    for (const poly of polys) {
+      ctx.beginPath();
+      for (const ring of poly) {
+        let prev = null;
+        ring.forEach(([lon, lat], i) => {
+          const [x, y] = proj(lon, lat);
+          if (i === 0 || (prev && Math.abs(x - prev) > W / 2)) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          prev = x;
+        });
+      }
+      ctx.fill(); ctx.stroke();
+    }
+  }
+}
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const clamp = t => Math.max(0, Math.min(1, t));
+function arc(a, b, k, color, width, dashed) {
+  // A quadratic curve bulging north, drawn up to fraction k, with a bright head while it grows.
+  const [x1, y1] = proj(...a), [x2, y2] = proj(...b);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - Math.hypot(x2 - x1, y2 - y1) * .28;
+  const n = 40, upto = Math.max(1, Math.round(n * k));
+  ctx.beginPath(); ctx.setLineDash(dashed ? [4, 4] : []);
+  let hx = x1, hy = y1;
+  for (let i = 0; i <= upto; i++) {
+    const t = i / n, u = 1 - t;
+    hx = u * u * x1 + 2 * u * t * mx + t * t * x2; hy = u * u * y1 + 2 * u * t * my + t * t * y2;
+    i ? ctx.lineTo(hx, hy) : ctx.moveTo(hx, hy);
+  }
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); ctx.setLineDash([]);
+  if (k > 0 && k < 1) { ctx.beginPath(); ctx.arc(hx, hy, width + 1.5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); }
+}
+function dot(p, r, color) { const [x, y] = proj(...p); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = color; ctx.fill(); }
+function rings(p, t, color) {
+  const [x, y] = proj(...p);
+  for (let i = 0; i < 3; i++) {
+    const k = ((t / 1400) + i / 3) % 1;
+    ctx.beginPath(); ctx.arc(x, y, 6 + k * 34, 0, 7);
+    ctx.strokeStyle = color.replace('A', (1 - k).toFixed(2)); ctx.lineWidth = 1.6; ctx.stroke();
+  }
+  dot(p, 5, color.replace('A', '1'));
+}
+function label(p, text, color, dy, left) {
+  const [x, y] = proj(...p);
+  ctx.font = '600 13px Inter, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.fillStyle = color;
+  ctx.textAlign = left ? 'right' : 'left';
+  const tx = left ? x - 12 : x + 12;
+  ctx.strokeText(text, tx, y + dy); ctx.fillText(text, tx, y + dy); ctx.textAlign = 'left';
+}
+// Timeline (ms): the closure, then each hop of the ripple in turn.
+const P = { ship: [900, 4300], cust: [4400, 6400], sup: [6500, 8400], out: [8600, 9600] };
+const phase = (t, [a, b]) => clamp((t - a) / (b - a));
+function text(t) {
+  let hop = 'Hop 0', cap = `${D.closed.name} closes for ${D.days} day${D.days > 1 ? 's' : ''}`;
+  if (t > P.ship[0]) { hop = 'Hops 1 to 3 · routes, vessels, cargo'; cap = 'The vessels due there are held, with their cargo'; }
+  if (t > P.cust[0]) { hop = 'Hop 4 · customers'; cap = 'Customers wait for it, in ' + D.countries + ' countries'; }
+  if (t > P.sup[0] && D.ripple.length) { hop = 'Hops 5 to 7 · their customers'; cap = 'The companies they supply are hit next'; }
+  if (t > P.out[0] && D.fallback) { hop = 'The way out'; cap = `Divert to ${D.fallback.name}: ${D.rescued} shipments rescued`; }
+  if ($('hop').textContent !== hop) $('hop').textContent = hop;
+  if ($('caption').textContent !== cap) $('caption').textContent = cap;
+}
+function frame(now) {
+  if (t0 === null) t0 = now;
+  const t = now - t0;
+  ctx.clearRect(0, 0, W, H); land();
+  for (const p of D.ports) dot([p.lon, p.lat], 1.6, '#555');
+  const ks = phase(t, P.ship), kc = phase(t, P.cust), kr = phase(t, P.sup), ko = phase(t, P.out);
+  const S = D.shipments, n = S.length;
+  S.forEach((s, i) => {
+    const k = ease(clamp(ks * 1.6 - (i / Math.max(1, n)) * .6));
+    if (k > 0) arc(s.from, s.to, k, s.beyond_tolerance ? 'rgba(245,245,245,.85)' : 'rgba(165,165,165,.7)', s.beyond_tolerance ? 1.8 : 1.2);
+  });
+  D.deliveries.forEach((d, i) => {
+    const k = ease(clamp(kc * 1.5 - (i / Math.max(1, D.deliveries.length)) * .5));
+    if (k > 0) { arc(d.from, d.to, k, 'rgba(100,100,100,.9)', 1.1); if (k === 1) dot(d.to, 2 + Math.min(9, d.customers * .8), 'rgba(245,245,245,.95)'); }
+  });
+  D.ripple.forEach((r, i) => {
+    const k = ease(clamp(kr * 1.5 - (i / Math.max(1, D.ripple.length)) * .5));
+    if (k > 0) arc(r.from, r.to, k, 'rgba(165,165,165,.75)', 1, true);
+  });
+  const c = [D.closed.lon, D.closed.lat];
+  rings(c, t, 'rgba(245,90,70,A)'); const west = D.fallback && D.fallback.lon < D.closed.lon;  // labels on opposite sides
+  label(c, D.closed.name + ' closed', '#ff7a5c', -12, !west);
+  if (D.fallback && ko > 0) {
+    const f = [D.fallback.lon, D.fallback.lat];
+    arc(c, f, ease(ko), 'rgba(59,214,113,.95)', 2.4);
+    if (ko === 1) { rings(f, t, 'rgba(59,214,113,A)'); label(f, 'divert to ' + D.fallback.name, '#3bd671', 18, west); }
+  }
+  const counts = [[1, Math.round(D.n_shipments * ease(ks)), ks], [2, Math.round(D.n_customers * ease(kc)), kc],
+                  [3, Math.round(D.n_ripple * ease(kr)), kr]];
+  for (const [i, v, k] of counts) { $('n' + i).textContent = v; $('k' + i).className = k > 0 ? 'on' : 'off'; }
+  text(t);
+  requestAnimationFrame(frame);
+}
+function start() { if (started) return; started = true; size(); t0 = null; requestAnimationFrame(frame); }
+$('replay').onclick = () => { t0 = null; };
+// Play from the start each time the map comes back on screen (a tab opened, the page
+// scrolled to it), so the ripple is always seen from the closure on.
+let away = true;
+const ro = new ResizeObserver(() => size());
+ro.observe(cv);
+const io = new IntersectionObserver(es => {
+  const ratio = Math.max(...es.map(e => e.intersectionRatio));
+  if (ratio < .05) away = true;
+  else if (ratio >= .6 && away) { away = false; size(); if (W > 50) { t0 = null; start(); } }
+}, { threshold: [0, .05, .6, 1] });
+io.observe(cv);
+}
+</script>
+</body>
+</html>

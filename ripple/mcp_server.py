@@ -8,8 +8,9 @@ agent can ask "what if Rotterdam closes for 3 days?" and call these tools
 itself. Every answer carries the graph paths, so the calling agent can
 explain its reasoning too.
 
-The committed store is opened read-only: no tool can modify it. live_radar only
-adds the real news it fetched to the workspace copy (.ripple/).
+The committed store is opened read-only: no tool can modify it. Two tools write to
+the workspace copy (.ripple/): live_radar adds the real news it fetched, and
+save_plan keeps a diversion in the decision log that the app shows too.
 """
 
 import json
@@ -200,9 +201,33 @@ def recall_analyses(port_or_vessel: str, limit: int = 5) -> dict:
 
 
 @server.tool()
+def save_plan(port: str, fallback: str, days: int = 3, reason: str = "") -> dict:
+    """Act on an analysis: keep the diversion of the vessels from the closed `port` to the
+    `fallback` port as a Plan in the shared decision log (the workspace graph), linked to both
+    ports and to every shipment it rescues. Simulate it first with simulate_diversion. The plan
+    is marked as saved by an agent, appears in the app's decision log next to the plans people
+    keep there, and list_plans returns it. `reason`: one sentence on why you chose it."""
+    conn = db.connect()
+    try:
+        closed, to = find_port(conn, port), find_port(conn, fallback)
+        sim = mitigation.simulate_diversion(conn, closed, to, days)
+    except ValueError as error:
+        raise ToolError(str(error)) from error
+    finally:
+        conn.close()
+    if not sim["shipments_rescued"]:
+        raise ToolError(f"Diverting to {sim['fallback']['name']} rescues no shipment: nothing to save.")
+    question = f"Port of {sim['closed']['name']} closed for {days} days"
+    plan_id = workspace.save_plan(sim, question, saved_by="agent via MCP", reason=reason.strip()[:300])
+    return plain({"plan": plan_id, "closed": sim["closed"]["name"], "fallback": sim["fallback"]["name"],
+                  "shipments_rescued": sim["shipments_rescued"], "breaches_avoided": sim["breaches_avoided"],
+                  "value_protected_usd": sim["value_protected_usd"]})
+
+
+@server.tool()
 def list_plans() -> dict:
-    """The decision log: diversions users kept, each with the closed and fallback ports, the
-    shipments rescued and the customers protected."""
+    """The decision log: diversions kept by people in the app or by agents (saved_by), each with
+    the closed and fallback ports, the shipments rescued and the customers protected."""
     return plain({"plans": workspace.list_plans()})
 
 

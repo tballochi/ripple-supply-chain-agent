@@ -18,7 +18,22 @@ import pydeck as pdk
 import streamlit as st
 import streamlit.components.v1 as components
 
-from ripple import agent, db, explore, geo, live, llm, mitigation, plain_rag, queries, radar, resilience, viz, workspace
+from ripple import (
+    agent,
+    byod,
+    db,
+    explore,
+    geo,
+    live,
+    llm,
+    mitigation,
+    plain_rag,
+    queries,
+    radar,
+    resilience,
+    viz,
+    workspace,
+)
 from ripple.generate import SCENARIO_DATE
 
 EXAMPLES = [
@@ -29,7 +44,7 @@ EXAMPLES = [
     "MV Silver Spirit is out of service for 4 days",
 ]
 COLORS = viz.COLORS
-PAGES = ["Ask Ripple", "Network weak points", "Inside the graph"]
+PAGES = ["Ask Ripple", "Network weak points", "Your own data", "Inside the graph"]
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 st.set_page_config(page_title="Ripple · supply chain disruption agent", page_icon=str(ASSETS / "logo.png"),
@@ -223,16 +238,16 @@ def rings(position: list, color: list, radii=(8, 15, 23)) -> list:
 
 
 @st.cache_data(show_spinner=False)
-def impact_map_data(result_json: str) -> dict:
-    conn = db.connect()
+def impact_map_data(result_json: str, store: str = "") -> dict:
+    conn = db.connect(path=Path(store) if store else None)
     try:
         return geo.impact_map(conn, json.loads(result_json))
     finally:
         conn.close()
 
 
-def show_impact_map(result: dict) -> None:
-    m = impact_map_data(json.dumps(result, default=str))
+def show_impact_map(result: dict, store: str = "") -> None:
+    m = impact_map_data(json.dumps(result, default=str), store)
     for s in m["shipments"]:
         s["tip"] = (f"<b>{s['shipment']}</b> for {escape(s['customer'])}<br>{s['from_name']} → {s['to_name']}"
                     f"<br>+{s['delay_days']} days" + (" · beyond tolerance" if s["beyond_tolerance"] else ""))
@@ -283,7 +298,30 @@ def show_impact_map(result: dict) -> None:
          '<span>Ports and routes are real places; customers sit at the centre of their country.</span></div>')
 
 
-def show_result(result: dict, key: str) -> None:
+RIPPLE_ANIMATION = (Path(__file__).resolve().parent / "assets" / "ripple_animation.html").read_text()
+
+
+def show_ripple_animation(result: dict, store: str = "") -> None:
+    """The ripple, hop by hop: the closed port, the late cargo, the customers, the companies
+    they supply, then the way out. Drawn on a canvas, it plays when it comes into view."""
+    m = impact_map_data(json.dumps(result, default=str), store)
+    s, best = result["summary"], result.get("best_diversion")
+    data = {
+        "land": land(), "ports": [{"lon": p["lon"], "lat": p["lat"]} for p in m["ports"]],
+        "closed": m["closed"], "fallback": m["fallback"], "days": result["disruption"]["days"],
+        "shipments": [{k: x[k] for k in ("from", "to", "beyond_tolerance")}
+                      for x in sorted(m["shipments"], key=lambda x: -x["delay_days"])],
+        "deliveries": [{k: d[k] for k in ("from", "to", "customers")} for d in m["deliveries"]],
+        "ripple": [{k: r[k] for k in ("from", "to")} for r in m["ripple"]],
+        "countries": len(m["countries"]), "n_shipments": s["shipments"], "n_customers": s["customers"],
+        "n_ripple": s["downstream_customers"], "rescued": best["shipments_rescued"] if best else 0,
+    }
+    page = RIPPLE_ANIMATION.replace("/*DATA*/null", json.dumps(data).replace("</", "<\\/"))
+    components.html(page, height=560)
+
+
+def show_result(result: dict, key: str, store: str = "") -> None:
+    """One disruption's analysis. `store`: an imported store instead of the demo graph."""
     d, s = result["disruption"], result["summary"]
     what = "closed" if d["kind"] == "port_closure" else "out of service"
     st.subheader(f"{d['name']} {what} for {d['days']} days")
@@ -300,12 +338,16 @@ def show_result(result: dict, key: str) -> None:
         st.info("No vessel in the graph is scheduled to call there during that window.")
         return
 
-    tab_map, tab_list, tab_graph, tab_downstream, tab_mitigation = st.tabs(
-        ["Impact map", "Impacted shipments", "Impact graph", "Ripple effect",
-         "Mitigation" if d["kind"] == "port_closure" else "Alternatives"])
+    closure = d["kind"] == "port_closure"
+    tabs = st.tabs((["The ripple"] if closure else []) + ["Impact map", "Impacted shipments", "Impact graph",
+                   "Ripple effect", "Mitigation" if closure else "Alternatives"])
+    if closure:
+        with tabs[0]:
+            show_ripple_animation(result, store)
+    tab_map, tab_list, tab_graph, tab_downstream, tab_mitigation = tabs[-5:]
 
     with tab_map:
-        show_impact_map(result)
+        show_impact_map(result, store)
 
     with tab_list:
         table = pd.DataFrame([{
@@ -374,15 +416,15 @@ def show_result(result: dict, key: str) -> None:
 
     with tab_mitigation:
         if result["alternatives"]:
-            show_mitigation(result, key)
+            show_mitigation(result, key, store)
         elif d["kind"] == "port_closure":
             st.info("No alternative port within range in the graph.")
         else:
             st.info("A vessel outage has no fallback port to simulate.")
 
 
-def run_diversion(result: dict, fallback: str) -> dict:
-    conn = db.connect()
+def run_diversion(result: dict, fallback: str, store: str = "") -> dict:
+    conn = db.connect(path=Path(store) if store else None)
     try:
         d = result["disruption"]
         return mitigation.simulate_diversion(conn, d["code"], fallback, d["days"], result)
@@ -390,7 +432,7 @@ def run_diversion(result: dict, fallback: str) -> dict:
         conn.close()
 
 
-def show_mitigation(result: dict, key: str) -> None:
+def show_mitigation(result: dict, key: str, store: str = "") -> None:
     alternatives = result["alternatives"]
     best = result.get("best_diversion")
     codes = [a["code"] for a in alternatives]
@@ -402,7 +444,7 @@ def show_mitigation(result: dict, key: str) -> None:
     fallback = st.selectbox("Divert the impacted vessels to", codes, index=default,
                             format_func=lambda c: names[c] + ("  ★ best" if best and c == best_code else ""),
                             key=f"fallback-{key}")
-    sim = run_diversion(result, fallback)
+    sim = run_diversion(result, fallback, store)
     b, a = sim["before"], sim["after"]
     cols = st.columns(4)
     cols[0].metric("Late after diversion", a["shipments_late"], a["shipments_late"] - b["shipments_late"],
@@ -416,7 +458,7 @@ def show_mitigation(result: dict, key: str) -> None:
                 f"{sim['fallback']['name']}; extra distance: {sim['extra_sea_km']:,} km at sea and "
                 f"{sim['extra_road_km']:,} km by road or feeder. Before: {b['shipments_late']} late, "
                 f"{b['sla_breaches']} beyond tolerance.")
-    if sim["shipments_rescued"] and st.button("Save this plan to the decision log", key=f"save-{key}",
+    if sim["shipments_rescued"] and not store and st.button("Save this plan to the decision log", key=f"save-{key}",
                                               help="Writes a Plan node into the workspace graph, linked to "
                                                    "both ports and to every shipment it rescues."):
         plan_id = workspace.save_plan(sim, st.session_state.get("question", ""))
@@ -647,13 +689,15 @@ def show_decision_log() -> None:
     if not plans:
         return
     st.subheader("Decision log")
-    st.caption("Diversions you kept, stored as Plan nodes in the workspace graph and linked to the "
-               "ports and the shipments they rescue.")
+    st.caption("Diversions kept here or by other agents through the MCP server (`save_plan`), stored as "
+               "Plan nodes in the shared workspace graph and linked to the ports and the shipments they rescue.")
     st.dataframe(pd.DataFrame([{
-        "Plan": p["id"], "Saved": f"{p['created_at']:%d %b %H:%M}", "Divert": f"{p['closed']} → {p['fallback']}",
+        "Plan": p["id"], "Saved": f"{p['created_at']:%d %b %H:%M}",
+        "Saved by": "agent, via MCP" if p["saved_by"] != "app" else "you, in the app",
+        "Divert": f"{p['closed']} → {p['fallback']}",
         "Days": p["days"], "Shipments rescued": p["shipments_rescued"],
         "Breaches avoided": p["breaches_avoided"], "Value protected": agent.money(p["value_protected_usd"]),
-        "Customers protected": ", ".join(p["customers_protected"]),
+        "Customers protected": ", ".join(p["customers_protected"]), "Why": p["reason"],
     } for p in plans]), hide_index=True, width="stretch")
     if st.button("Clear the decision log and the agent's memory"):
         workspace.clear()
@@ -894,10 +938,73 @@ def ask_page() -> None:
         show_decision_log()
 
 
+@st.cache_data(show_spinner="Building a Relate graph from your file...")
+def import_csv(text: str) -> dict:
+    """Parse and load the file; problems come back as a list instead of an exception."""
+    try:
+        store = byod.build(text)
+    except byod.ImportError_ as error:
+        return {"problems": error.problems}
+    return {"store": str(store), **byod.summary(store)}
+
+
+@st.cache_data(show_spinner="Walking your graph...")
+def analyze_import(store: str, code: str, days: int, start) -> dict:
+    return byod.analyze(Path(store), code, days, start)
+
+
+def byod_page() -> None:
+    html('<div class="rp-eyebrow">Bring your own data</div>'
+         '<div class="rp-title" style="font-size:2.2rem">Your shipments, your ripple</div>'
+         '<div class="rp-lead">Upload one CSV of the shipments you have at sea or booked, with each vessel\'s '
+         'port calls. Ripple turns it into its own Relate graph, with the same model as the demo, and runs '
+         'the same Cypher: which of <i>your</i> customers a port closure reaches, through which path, '
+         'and where to divert.</div>')
+    sample = byod.SAMPLE.read_text()
+    left, middle, right = st.columns([3, 1.2, 1.2], vertical_alignment="bottom")
+    upload = left.file_uploader("Your shipments (CSV)", type="csv")
+    if middle.button("Use the sample file", width="stretch"):
+        st.session_state["byod_sample"] = True
+    right.download_button("Download the template", sample, "ripple_shipments.csv", "text/csv", width="stretch")
+    with st.expander("The columns"):
+        st.dataframe(pd.DataFrame([{"Column": k, "What": v} for k, v in byod.COLUMN_HELP.items()]),
+                     hide_index=True, width="stretch")
+        st.caption("Ports: one of the graph's 30 real ports, by name or UN/LOCODE. The sample's companies "
+                   "and vessels are invented.")
+    if upload is not None:
+        text, source = upload.getvalue().decode("utf-8", errors="replace"), upload.name
+    elif st.session_state.get("byod_sample"):
+        text, source = sample, "the sample file"
+    else:
+        st.info("Upload your file, or click **Use the sample file** to see it work on 39 shipments.")
+        return
+    data = import_csv(text)
+    if "problems" in data:
+        st.error(f"{len(data['problems'])} problem(s) in {source}. Nothing was imported.")
+        for problem in data["problems"][:20]:
+            st.markdown(f"- {problem}")
+        return
+    counts = data["counts"]
+    st.success(f"Imported {source}: {counts.get('Shipment', 0)} shipments, {counts.get('Vessel', 0)} vessels, "
+               f"{counts.get('Customer', 0)} customers, {len(data['ports'])} ports called at, "
+               f"in a Relate store of its own.")
+    ports = data["ports"]
+    a, b, c = st.columns([2, 1, 1])
+    choice = a.selectbox("Close the port", range(len(ports)), key="byod_port",
+                         format_func=lambda i: f"{ports[i]['name']} ({ports[i]['calls']} vessel call(s))")
+    days = b.slider("For (days)", 1, 14, 3, key="byod_days")
+    start = c.date_input("From", value=ports[choice]["first_arrival"], key=f"byod_start_{choice}",
+                         help="Defaults to the first vessel arrival there in your data.")
+    result = analyze_import(data["store"], ports[choice]["code"], days, start)
+    show_result(result, key="byod", store=data["store"])
+
+
 page = st.session_state.get("page", PAGES[0])
 if page == PAGES[1]:
     weak_points_page()
 elif page == PAGES[2]:
+    byod_page()
+elif page == PAGES[3]:
     graph_page()
 else:
     ask_page()

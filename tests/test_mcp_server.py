@@ -95,3 +95,18 @@ def test_memory_and_plan_tools():
     workspace.save_plan(workspace_plan, out["question"])
     assert mcp_server.recall_analyses("Rotterdam")["analyses"][0]["shipments"] == 29
     assert mcp_server.list_plans()["plans"][0]["fallback"] == "Hamburg"
+
+
+def test_an_agent_saves_a_plan_the_app_can_see(tmp_path, monkeypatch):
+    monkeypatch.setenv("RIPPLE_WORKSPACE", str(tmp_path / "workspace.relate"))
+    out = mcp_server.save_plan("Rotterdam", "Hamburg", days=3, reason="Shares three routes with Rotterdam.")
+    assert out["plan"].startswith("P-") and out["shipments_rescued"] > 0
+    [plan] = mcp_server.list_plans()["plans"]
+    assert plan["saved_by"] == "agent via MCP" and plan["fallback"] == "Hamburg"
+    assert plan["reason"] == "Shares three routes with Rotterdam." and plan["customers_protected"]
+
+
+def test_save_plan_refuses_a_far_port(tmp_path, monkeypatch):
+    monkeypatch.setenv("RIPPLE_WORKSPACE", str(tmp_path / "workspace.relate"))
+    with pytest.raises(ToolError):
+        mcp_server.save_plan("Rotterdam", "Los Angeles")

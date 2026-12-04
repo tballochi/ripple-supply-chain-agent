@@ -182,3 +182,14 @@ def test_graph_page_runs_reads_and_refuses_writes():
     page.text_area[0].set_value("MATCH (n) DETACH DELETE n").run()
     next(b for b in page.button if b.label == "Run on Relate").click().run()
     assert any("would modify the graph" in e.value for e in page.error)
+
+
+def test_own_data_page_runs_on_the_sample(tmp_path, monkeypatch):
+    monkeypatch.setenv("RIPPLE_WORKSPACE", str(tmp_path / "workspace.relate"))
+    page = AppTest.from_file(APP, default_timeout=60)
+    page.session_state["page"] = "Your own data"
+    page.session_state["byod_sample"] = True
+    page.run()
+    assert not page.exception
+    metrics = {m.label: m.value for m in page.metric}
+    assert int(metrics["Shipments late"]) > 0

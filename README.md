@@ -29,11 +29,15 @@ A supply chain disruption agent on a <a href="https://relatedb.ai">Relate</a> gr
 - **Ripple walks the graph**: port → routes → vessels due during the closure → cargo on board or not
   loaded yet → customers → the companies they supply, up to 3 supplier tiers. Every answer comes
   with **the exact path** that explains it.
-- **It shows the ripple on a world map**: one closure in Rotterdam, late cargo from Jebel Ali to
-  New York, customers in 11 countries, companies hit through their suppliers, the fallback port.
+- **It plays the ripple, hop by hop**: the closed port, the late cargo, the customers waiting for
+  it in 11 countries, the companies they supply, then the way out (Hamburg), on an animated map.
+- **Your own data**: upload one CSV of your shipments with each vessel's port calls; Ripple builds
+  a Relate graph from it and the same Cypher tells you which of *your* customers a closure reaches.
 - **It finds 29 delayed shipments where plain RAG finds 1**, on the same data and the same question.
 - **It acts**: a risk radar ranks today's news by exposure before you ask, a simulator finds the
   best diversion (Rotterdam → Hamburg protects $2.9M), and kept plans are written back to the graph.
+- **Agents share one graph**: another agent (Claude, through the MCP server) can analyze, simulate
+  and `save_plan`; its plan lands in the same decision log as the ones people keep in the app.
 - **It runs anywhere**: 5 commands, no database server, no API key needed (an LLM is optional),
   and every capability is also an **MCP server** for other agents.
 - **It reads the real news**: switch the radar to **Live news** and today's real events (GDACS
@@ -42,6 +46,15 @@ A supply chain disruption agent on a <a href="https://relatedb.ai">Relate</a> gr
   Earth); vessels, shipments and customers are synthetic.
 
 ![Impact map: Rotterdam closed, the late shipments and the customers they reach](docs/impact-map.png)
+
+## Why it matters
+
+Ports do close, and the cost lands far from the port. The Port of Baltimore was shut for
+[11 weeks](https://www.cbsnews.com/baltimore/news/main-channel-to-port-of-baltimore-fully-restored-11-weeks-after-key-bridge-collapse/)
+after the Key Bridge collapse in 2024. Attacks in the Red Sea cut the trade going through the
+Suez Canal by [50% in early 2024](https://www.imf.org/en/Blogs/Articles/2024/03/07/Red-Sea-Attacks-Disrupt-Global-Trade)
+(IMF PortWatch). On such a day a planner has hours, not weeks, to find out which orders, which
+customers and which of *their* customers are hit, and what to do first. That is what Ripple answers.
 
 ## Why a graph
 
@@ -98,7 +111,7 @@ streamlit run app.py
 ```
 
 The Relate store is committed in `data/ripple.relate`: nothing to start or load. For the LLM mode,
-`cp .env.example .env` and add a free Groq key. Tests: `python -m pytest` (185 tests, run in CI on
+`cp .env.example .env` and add a free Groq key. Tests: `python -m pytest` (196 tests, run in CI on
 Python 3.12 and 3.13 with a lint step and a check that the committed store matches the generator).
 
 ## Try these
@@ -158,9 +171,11 @@ flowchart LR
     DB[("Relate store, read-only<br/>data/ripple.relate")] --- R
     DB --- G
     WS[("Workspace copy, writable<br/>Episodes + Plans")] --- UI
-    DB --- MCP["MCP server<br/>12 tools"]
+    DB --- MCP["MCP server<br/>13 tools"]
     WS --- MCP
-    MCP --> A["Any MCP agent"]
+    MCP --> A["Any MCP agent<br/>analyzes, simulates, save_plan"]
+    CSV["Your shipments (CSV)"] --> IMP[("Imported Relate store<br/>same model, same queries")]
+    IMP --- UI
 ```
 
 ## Graph model
@@ -223,7 +238,7 @@ Relate is visible in the app, not only behind it:
 | Uniqueness constraints on every key | `ripple/db.py` |
 
 <details>
-<summary><b>MCP server: 12 tools</b></summary>
+<summary><b>MCP server: 13 tools</b></summary>
 
 Register it in any MCP client (a project-level `.mcp.json` is included):
 
@@ -232,9 +247,14 @@ Register it in any MCP client (a project-level `.mcp.json` is included):
 ```
 
 `analyze_disruption`, `port_closure_impact`, `vessel_outage_impact`, `simulate_diversion`,
-`compare_with_plain_rag`, `risk_radar`, `live_radar`, `recall_analyses`, `list_plans`, `search_alerts`,
-`get_schema`, `read_cypher`. Each impacted shipment comes with its `path`, so the calling agent can
-explain its answer too.
+`compare_with_plain_rag`, `risk_radar`, `live_radar`, `recall_analyses`, `save_plan`, `list_plans`,
+`search_alerts`, `get_schema`, `read_cypher`. Each impacted shipment comes with its `path`, so the
+calling agent can explain its answer too.
+
+`save_plan` lets an agent act, not only read: it keeps a diversion as a `Plan` node in the shared
+workspace graph, marked `saved_by: "agent via MCP"` with the agent's one-line reason. The app's
+decision log shows it next to the plans people keep there. The app and the MCP server are separate
+processes writing to the same Relate store, one writer at a time.
 
 Relate's own MCP server also serves the same store, read-only (`read_cypher` with a `statement`
 argument, and `get_schema`; writes are refused). It needs the
@@ -286,7 +306,8 @@ ripple/mitigation.py   diversion simulator
 ripple/radar.py        risk radar of today's alerts
 ripple/live.py         real news (GDACS, Google News) matched to ports, stored as LiveAlerts
 ripple/ports_source.py real port positions from Wikidata and Natural Earth -> data/ports.csv
-ripple/workspace.py    writable copy of the graph: Episodes and Plans
+ripple/workspace.py    writable copy of the graph: Episodes and Plans (saved in the app or by agents)
+ripple/byod.py         your own shipments (CSV) -> a Relate store with the same model
 ripple/lookup.py       free questions: LLM-written, checked, read-only Cypher
 ripple/plain_rag.py    plain RAG baseline for the comparison
 ripple/evaluate.py     retrieval scores on 33 questions
@@ -296,7 +317,7 @@ ripple/resilience.py   network weak points: every port closed in turn, dependenc
 ripple/explore.py      the data model read from Relate, read-only Cypher console
 ripple/mcp_server.py   MCP tools
 app.py                 Streamlit UI
-tests/                 185 tests
+tests/                 196 tests
 ```
 </details>
 
@@ -304,7 +325,8 @@ tests/                 185 tests
 
 - **Synthetic network, real ports and news.** Port positions come from open data and the live
   radar reads real events, but routes, vessels, shipments and customers are invented: no public
-  source says whose cargo is on which ship. Real events are simulated on the network as it stands
+  source says whose cargo is on which ship. A company has that data: the **Your own data** page
+  runs the same analysis on its shipments (one CSV; ports must be among the graph's 30). Real events are simulated on the network as it stands
   on its fixed "today", 1 December 2026, so every run gives the same answers to the same news.
 - **Live news matching is simple.** A headline counts when it names a port of the graph (or a
   known alias such as Long Beach for Los Angeles) and a disruption word; "looms", "could" or

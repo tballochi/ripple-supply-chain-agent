@@ -110,8 +110,13 @@ python -m ripple.embeddings --download                  # optional: ~70 MB model
 streamlit run app.py
 ```
 
-The Relate store is committed in `data/ripple.relate`: nothing to start or load. For the LLM mode,
-`cp .env.example .env` and add a free Groq key. Tests: `python -m pytest` (196 tests, run in CI on
+The Relate store is committed in `data/ripple.relate`: nothing to start or load.
+
+**LLM key (optional, bring your own).** Every feature runs without a key, in a deterministic
+rule-based mode; the LLM only reads free-form questions and writes the explanation from the graph
+paths. To turn it on: `cp .env.example .env`, then set `GROQ_API_KEY` (provider Groq, model
+`openai/gpt-oss-120b`, free tier at <https://console.groq.com/keys>) or `MISTRAL_API_KEY` (model
+`mistral-small-latest`). Restart the app; the sidebar shows "Use LLM". Tests: `python -m pytest` (196 tests, run in CI on
 Python 3.12 and 3.13 with a lint step and a check that the committed store matches the generator).
 
 ## Try these

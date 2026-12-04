@@ -31,7 +31,7 @@ Making the comparison with plain RAG fair rather than a strawman: the baseline g
 as a document and the same hybrid search, and the vessel-outage case shows where it does well.
 
 ### Accomplishments that we're proud of
-Every answer is explained by a path. Retrieval is measured on 33 questions (100% hybrid). 196 tests
+Every answer is explained by a path. Retrieval is measured on 33 questions (100% hybrid). 208 tests
 run in CI, including one that regenerates the store and checks it matches the committed one.
 
 ### What we learned

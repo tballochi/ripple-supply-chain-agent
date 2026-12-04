@@ -7,7 +7,11 @@ A supply chain disruption agent on a <a href="https://relatedb.ai">Relate</a> gr
 
 <p align="center">
 <a href="https://ripple-supply-chain.streamlit.app"><img src="https://static.streamlit.io/badges/streamlit_badge_black_white.svg" alt="Open the live demo in Streamlit" height="32"></a>
+<a href="https://codespaces.new/tballochi/ripple-supply-chain-agent"><img src="https://github.com/codespaces/badge.svg" alt="Open in GitHub Codespaces" height="32"></a>
 </p>
+
+<p align="center"><b>Built for</b> the supply chain planner or control tower who, the day a port closes,
+must know within the hour which customers to call, in what order, and what to propose.</p>
 
 <p align="center">
 <a href="https://github.com/tballochi/ripple-supply-chain-agent/actions/workflows/tests.yml"><img src="https://github.com/tballochi/ripple-supply-chain-agent/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
@@ -21,6 +25,7 @@ A supply chain disruption agent on a <a href="https://relatedb.ai">Relate</a> gr
 > **Port of Rotterdam closed for 3 days**, then the **Graph vs plain RAG** tab: 29 late shipments
 > found through the graph, 1 by plain RAG on the same data. Then open **Under the hood** to see the
 > Cypher queries Relate ran, and try **the ransomware attack in Korea** (no port named).
+> **[JUDGES.md](JUDGES.md)** maps each judging criterion to what to look at and where.
 
 ## In 30 seconds
 
@@ -34,6 +39,9 @@ A supply chain disruption agent on a <a href="https://relatedb.ai">Relate</a> gr
 - **Your own data**: upload one CSV of your shipments with each vessel's port calls; Ripple builds
   a Relate graph from it and the same Cypher tells you which of *your* customers a closure reaches.
 - **It finds 29 delayed shipments where plain RAG finds 1**, on the same data and the same question.
+- **It says who to call first**: every affected customer ranked (direct ones beyond tolerance first,
+  then those hit through their suppliers), the action for each, a message ready to send built from
+  the graph path, and the list as a CSV.
 - **It acts**: a risk radar ranks today's news by exposure before you ask, a simulator finds the
   best diversion (Rotterdam → Hamburg protects $2.9M), and kept plans are written back to the graph.
 - **Agents share one graph**: another agent (Claude, through the MCP server) can analyze, simulate
@@ -99,12 +107,13 @@ above 90% when the embedding model is unavailable (checked in CI).
 ## Setup (5 commands)
 
 **No install needed to try it:** the live demo runs at
-**<https://ripple-supply-chain.streamlit.app>** (it may take a few seconds to wake up). To run it
-yourself:
+**<https://ripple-supply-chain.streamlit.app>** (it may take a few seconds to wake up), or
+[open it in GitHub Codespaces](https://codespaces.new/tballochi/ripple-supply-chain-agent): the
+dev container installs everything and starts the app in a preview tab. To run it yourself:
 
 ```bash
 git clone https://github.com/tballochi/ripple-supply-chain-agent.git && cd ripple-supply-chain-agent
-python3 -m venv .venv && source .venv/bin/activate      # Python 3.12 or 3.13
+python3 -m venv .venv && source .venv/bin/activate      # Python 3.12 or 3.13 (Windows: .venv\Scripts\activate)
 pip install -r requirements.txt
 python -m ripple.embeddings --download                  # optional: ~70 MB model for search by meaning
 streamlit run app.py
@@ -116,8 +125,24 @@ The Relate store is committed in `data/ripple.relate`: nothing to start or load.
 rule-based mode; the LLM only reads free-form questions and writes the explanation from the graph
 paths. To turn it on: `cp .env.example .env`, then set `GROQ_API_KEY` (provider Groq, model
 `openai/gpt-oss-120b`, free tier at <https://console.groq.com/keys>) or `MISTRAL_API_KEY` (model
-`mistral-small-latest`). Restart the app; the sidebar shows "Use LLM". Tests: `python -m pytest` (196 tests, run in CI on
-Python 3.12 and 3.13 with a lint step and a check that the committed store matches the generator).
+`mistral-small-latest`). Restart the app; the sidebar shows "Use LLM". If the key is refused or out of quota, Ripple says so
+under the answer and falls back to the rule-based mode: nothing breaks.
+
+**Tests:** `python -m pytest` (208 tests). CI runs this fresh install on **Ubuntu, macOS and
+Windows**, Python 3.12 and 3.13, then starts the app and renders the Rotterdam question; it also
+lints and checks that the committed store matches the generator.
+
+**Troubleshooting**
+
+| Symptom | Fix |
+|---|---|
+| `python3: command not found` or Python older than 3.12 | Install Python 3.12+ from python.org; on Windows use `py -3.12 -m venv .venv` |
+| `storage locked: ... .cypherlite.writer` | Another Ripple process writes to the same workspace; it waits up to 15 s, then close the other app or set `RIPPLE_WORKSPACE` to another folder |
+| `wrong or malformed lock role` (Windows) | The clone converted line endings; the repo's `.gitattributes` prevents it, so re-clone, or run `git config core.autocrlf false` and re-clone |
+| Search by meaning is off ("full-text search only") | Run `python -m ripple.embeddings --download` once (about 70 MB); everything else works without it |
+| Port 8501 already in use | `streamlit run app.py --server.port 8502` |
+| The live demo shows "Zzzz" | Click *Yes, get this app back up* and wait about 30 seconds |
+| The answer says "The LLM was not used" | The key in `.env` was refused or is over quota: check it, or turn off "Use LLM" in the sidebar |
 
 ## Try these
 
@@ -321,6 +346,7 @@ ripple/queries.py      multi-hop impact queries, paths, ranking, combined disrup
 ripple/retrieval.py    free text -> ports / vessels (names, geography, hybrid alert search)
 ripple/agent.py        understand -> query -> explain, LLM or rules, follow-ups, memory
 ripple/mitigation.py   diversion simulator
+ripple/actions.py      who to call first, and a message per customer (call list, CSV)
 ripple/radar.py        risk radar of today's alerts
 ripple/live.py         real news (GDACS, Google News) matched to ports, stored as LiveAlerts
 ripple/ports_source.py real port positions from Wikidata and Natural Earth -> data/ports.csv
@@ -335,7 +361,7 @@ ripple/resilience.py   network weak points: every port closed in turn, dependenc
 ripple/explore.py      the data model read from Relate, read-only Cypher console
 ripple/mcp_server.py   MCP tools
 app.py                 Streamlit UI
-tests/                 196 tests
+tests/                 208 tests
 ```
 </details>
 

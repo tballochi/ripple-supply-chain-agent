@@ -54,16 +54,17 @@ minute); in rule-based mode everything is instant.
 
 | Time | On screen | Say |
 |---|---|---|
-| 0:00 to 0:10 | Home page, the title | "Baltimore's port closed for eleven weeks. The planner's question: who is hit, three hops later? Not in any document: in the relationships." |
-| 0:10 to 0:24 | Click **Port of Rotterdam closed for 3 days**. The verdict card. | "Ripple walks a Relate graph: 29 shipments late, 26 customers, $5.8 million of cargo later than they tolerate. Plain RAG on the same data finds one." |
-| 0:24 to 0:36 | **Graph vs plain RAG** tab | "Same data, same search: plain RAG finds 1 of 29, and none of the 9 customers hit through suppliers. Retrieval finds the start; relationships, the consequences." |
-| 0:36 to 0:50 | **Impact** tab, **The ripple** plays | "Here is the ripple, hop by hop: the vessels due there, their cargo, customers in eleven countries, then the companies they supply. And the way out: Hamburg." |
-| 0:50 to 0:58 | Open **Under the hood** | "No number comes from the LLM: three Cypher queries on Relate, a few milliseconds, replayable with Relate's CLI." |
-| 0:58 to 1:10 | Type **the ransomware attack in Korea** | "No port in the question: hybrid search finds the alert, the alert mentions Busan, the graph does the rest. Thirteen late. Plain RAG: none." |
-| 1:10 to 1:22 | Sidebar: **Your own data**, **Use the sample file** | "It's not just a demo graph: upload your own shipments as one CSV, and the same Cypher tells you which of your customers are hit." |
-| 1:22 to 1:40 | Claude Code, over MCP: who to call first, simulate the diversion, **save_plan** | "It's also an agent for other agents. Over MCP, Claude asks Ripple who to call first, Tessera Retail, compares five diversions, and saves the Hamburg plan to the graph." |
-| 1:40 to 1:50 | Back in the app, home, **Decision log**: the plan "saved by agent, via MCP" | "Back in the app, Claude's plan is already in the decision log: two agents, one Relate graph." |
-| 1:50 to 2:00 | Sidebar: **Network weak points** | "And before anything happens, it closes every port in turn: Rotterdam is the weakest link. Ripple, on Relate. Thanks." |
+| 0:00 to 0:08 | Home page, the title | "Baltimore's port closed for eleven weeks. On a day like that, a planner has an hour to know: who is hit, three hops later?" |
+| 0:08 to 0:19 | Click **Port of Rotterdam closed for 3 days**. The verdict card. | "Rotterdam, closed three days. Ripple walks a Relate graph: 29 shipments late, 26 customers, 5.8 million dollars later than they tolerate." |
+| 0:19 to 0:30 | **Graph vs plain RAG: 29 vs 1** tab | "Plain RAG on the same data finds one of the 29, and none of the 9 customers hit through their suppliers. The answer is in the relationships." |
+| 0:30 to 0:42 | **Impact**, **The ripple** plays | "Here is the ripple, hop by hop: the vessels due there, their cargo, customers in eleven countries, the companies they supply. And the way out: Hamburg." |
+| 0:42 to 0:54 | **Who to call**: the ranked list, the message, the CSV | "Then what a planner needs: who to call, in what order. Thirty-five customers ranked, the action for each, and a message ready to send, built from the graph path." |
+| 0:54 to 1:01 | Open **Under the hood** | "No number comes from the LLM: three Cypher queries on Relate, a few milliseconds, replayable in Relate's CLI." |
+| 1:01 to 1:11 | Type **the ransomware attack in Korea** | "No port in the question? Hybrid search finds the alert, the alert mentions Busan, and the graph does the rest." |
+| 1:11 to 1:21 | Sidebar: **Your own data**, **Use the sample file** | "Not just a demo graph: upload your own shipments as one CSV, and the same Cypher tells you which of your customers are hit." |
+| 1:21 to 1:39 | Claude Code, over MCP: who to call first, simulate the diversion, **save_plan** | "It's also an agent for other agents. Over MCP, Claude asks Ripple who to call first, compares five diversions, and saves the Hamburg plan to the graph." |
+| 1:39 to 1:49 | Back in the app, home, **Decision log**: the plan "saved by agent, via MCP" | "Back in the app, Claude's plan is in the decision log. Each plan is one Relate transaction: six agents writing at once lose nothing." |
+| 1:49 to 2:00 | Sidebar: **Network weak points** | "And before anything happens, it closes every port in turn. 208 tests, CI on Linux, Mac and Windows, one click in Codespaces. Ripple, on Relate." |
 
 ## 3. Checklist: what you do yourself
 

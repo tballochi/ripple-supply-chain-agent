@@ -68,16 +68,21 @@ def call_list(result: dict) -> list[dict]:
 
 
 def _action(row: dict, fallback: str | None) -> str:
+    """The level (Call now, Inform, Warn) follows the ranking; the advice says
+    whether the best diversion fixes it."""
     if row["hit"] != "direct":
         return f"Warn: {row['via']} will deliver late; check your stock of their goods."
     covered = row["covered_by_diversion"]
-    if covered and len(covered) == len(row["shipments"]):
-        if all(after == 0 for _, after in covered):
-            return f"Call: delay avoidable if the vessel diverts to {fallback}; confirm the new delivery."
-        return f"Call: diverting to {fallback} cuts the delay; agree the new date."
-    if row["beyond_tolerance"]:
-        return "Call now: late beyond what they tolerate; agree a new date or an alternative."
-    return "Inform: late, but within what they tolerate."
+    fixed = covered and len(covered) == len(row["shipments"])
+    if fixed and all(after == 0 for _, after in covered):
+        fix = f"on time if the vessel diverts to {fallback}; confirm the new delivery."
+    elif fixed:
+        fix = f"diverting to {fallback} cuts the delay; agree the new date."
+    elif row["beyond_tolerance"]:
+        fix = "no diversion fixes it; agree a new date or an alternative."
+    else:
+        fix = "within what they tolerate; share the new date."
+    return ("Call now: " if row["beyond_tolerance"] else "Inform: ") + fix
 
 
 def message(row: dict, disruption: dict) -> str:

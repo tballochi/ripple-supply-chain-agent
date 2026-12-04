@@ -37,9 +37,9 @@ def test_port_closure_page_shows_the_impact():
     finally:
         conn.close()
     page = render("Port of Rotterdam closed for 3 days")
-    metrics = {m.label: m.value for m in page.metric}
-    assert metrics["Shipments late"] == str(expected["shipments"])
-    assert metrics["Customers via suppliers"] == str(expected["downstream_customers"])
+    verdict = next(m.value for m in page.markdown if 'class="rp-verdict"' in m.value)  # the figures, once, on top
+    assert f'>{expected["shipments"]}<' in verdict and f'>{expected["downstream_customers"]}<' in verdict
+    assert not page.subheader  # no second title and metrics row under the verdict
 
 
 @pytest.mark.parametrize("question", [
@@ -55,7 +55,9 @@ def test_other_pages_render(question):
 
 def test_comparison_tab_renders():
     page = render("Port of Rotterdam closed for 3 days")
-    assert {"Impact", "Graph vs plain RAG"} <= {t.label for t in page.tabs}
+    labels = {t.label for t in page.tabs}
+    assert "Impact, tab by tab" in labels
+    assert any(label.startswith("Graph vs plain RAG: 29 vs ") for label in labels)  # the result, in the tab
     assert any("Plain RAG" in str(df.value.columns.tolist()) for df in page.dataframe)
 
 
@@ -113,7 +115,7 @@ def test_follow_up_in_the_ui():
     page.text_input(key="question").set_value("and if it lasts a week?").run()
     assert not page.exception
     assert any("Follow-up of" in c.value for c in page.caption)
-    assert page.subheader[0].value == "Rotterdam closed for 7 days"
+    assert any("Rotterdam closed for 7 days" in m.value for m in page.markdown)
 
 
 
@@ -192,7 +194,7 @@ def test_own_data_page_runs_on_the_sample(tmp_path, monkeypatch):
     page.run()
     assert not page.exception
     metrics = {m.label: m.value for m in page.metric}
-    assert int(metrics["Shipments late"]) > 0
+    assert int(metrics["Late"]) > 0
 
 
 def test_who_to_call_tab_ranks_customers_and_writes_a_message():

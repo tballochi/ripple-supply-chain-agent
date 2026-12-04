@@ -88,6 +88,25 @@ st.markdown("""<style>
           text-transform: uppercase; letter-spacing: .04em}
 .rp-high {background: #FFFFFF; color: #000000}
 .rp-medium {border: 1px solid #555555; color: #BDBDBD}
+/* While the agent runs (spinner shown), hide what the previous page left behind, instead of greying it. */
+body:has([data-testid="stSpinner"]) .stElementContainer[data-stale="true"] {visibility: hidden}
+.rp-dense .rp-card {padding: 16px 12px}
+.rp-dense .rp-big {font-size: 1.55rem}
+.rp-dense .rp-label {font-size: .85rem}
+.rp-level {display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: .72rem; font-weight: 700;
+           letter-spacing: .04em; text-transform: uppercase; white-space: nowrap}
+.rp-now {background: #FF5A4E; color: #000000}
+.rp-call {background: #3BD671; color: #000000}
+.rp-inform {border: 1px solid #555555; color: #BDBDBD}
+.rp-warn {border: 1px dashed #777777; color: #BDBDBD}
+.rp-calls {width: 100%; border-collapse: collapse; font-size: .9rem}
+.rp-calls td, .rp-calls th {padding: 7px 10px; border-bottom: 1px solid #1F1F1F; text-align: left;
+                            vertical-align: top}
+.rp-calls th {color: #8A8A8A; font-weight: 500; font-size: .78rem}
+.rp-calls td.rp-n {color: #6B6B6B; width: 2rem}
+.rp-letter {background: #0B0B0B; border: 1px solid #262626; border-left: 3px solid #3BD671; border-radius: 6px;
+            padding: 18px 22px; margin-bottom: .6rem; line-height: 1.55; color: #E5E5E5}
+.rp-letter code {font-size: .8rem; color: #3BD671; background: transparent; white-space: normal}
 @media (max-width: 760px) {.rp-hero svg {display: none} .rp-title {font-size: 2rem}
                            .rp-grid {grid-template-columns: 1fr !important}}
 </style>""", unsafe_allow_html=True)
@@ -111,7 +130,8 @@ def card(big: str, label: str, note: str = "") -> str:
 
 
 def grid(cards: list[str], columns: int) -> None:
-    html(f'<div class="rp-grid" style="grid-template-columns: repeat({columns}, minmax(0, 1fr))">'
+    dense = " rp-dense" if columns >= 6 else ""  # narrow cells: smaller type, so words never break
+    html(f'<div class="rp-grid{dense}" style="grid-template-columns: repeat({columns}, minmax(0, 1fr))">'
          + "".join(cards) + "</div>")
 
 # On Streamlit Community Cloud the API keys come from the app's Secrets
@@ -321,18 +341,21 @@ def show_ripple_animation(result: dict, store: str = "") -> None:
     components.html(page, height=560)
 
 
-def show_result(result: dict, key: str, store: str = "") -> None:
-    """One disruption's analysis. `store`: an imported store instead of the demo graph."""
+def show_result(result: dict, key: str, store: str = "", header: bool = True) -> None:
+    """One disruption's analysis. `store`: an imported store instead of the demo graph.
+    `header=False` when the verdict card above already gives the title and figures."""
     d, s = result["disruption"], result["summary"]
-    what = "closed" if d["kind"] == "port_closure" else "out of service"
-    st.subheader(f"{d['name']} {what} for {d['days']} days")
-
-    cols = st.columns(5)
-    cols[0].metric("Shipments late", s["shipments"], border=True)
-    cols[1].metric("Customers affected", s["customers"], border=True)
-    cols[2].metric("Beyond tolerance", s["sla_breaches"], border=True)
-    cols[3].metric("Cargo value", agent.money(s["value_at_risk_usd"]), border=True)
-    cols[4].metric("Customers via suppliers", s["downstream_customers"], border=True)
+    if header:
+        what = "closed" if d["kind"] == "port_closure" else "out of service"
+        st.subheader(f"{d['name']} {what} for {d['days']} days")
+        cols = st.columns(5)
+        cols[0].metric("Late", s["shipments"], border=True, help="Shipments late")
+        cols[1].metric("Customers", s["customers"], border=True, help="Customers affected directly")
+        cols[2].metric("Too late", s["sla_breaches"], border=True,
+                       help="Shipments later than the customer tolerates")
+        cols[3].metric("Cargo", agent.money(s["value_at_risk_usd"]), border=True, help="Value of the late cargo")
+        cols[4].metric("Via suppliers", s["downstream_customers"], border=True,
+                       help="More customers hit through the companies that supply them")
 
     impacted = result["impacted"]
     if not impacted:
@@ -340,12 +363,12 @@ def show_result(result: dict, key: str, store: str = "") -> None:
         return
 
     closure = d["kind"] == "port_closure"
-    tabs = st.tabs((["The ripple"] if closure else []) + ["Impact map", "Impacted shipments", "Impact graph",
-                   "Ripple effect", "Mitigation" if closure else "Alternatives", "Who to call"])
+    tabs = st.tabs((["The ripple"] if closure else []) + ["Who to call", "Impact map", "Impacted shipments",
+                   "Impact graph", "Ripple effect", "Mitigation" if closure else "Alternatives"])
     if closure:
         with tabs[0]:
             show_ripple_animation(result, store)
-    tab_map, tab_list, tab_graph, tab_downstream, tab_mitigation, tab_calls = tabs[-6:]
+    tab_calls, tab_map, tab_list, tab_graph, tab_downstream, tab_mitigation = tabs[-6:]
 
     with tab_calls:
         show_call_list(result, key)
@@ -435,23 +458,44 @@ def show_call_list(result: dict, key: str) -> None:
         st.info("No customer is affected.")
         return
     best = result.get("best_diversion")
+    levels = {"Call now": "rp-now", "Call": "rp-call", "Inform": "rp-inform", "Warn": "rp-warn"}
     st.markdown(f"**{len(rows)} customers to contact**, most urgent first: "
                 f"{sum(r['hit'] == 'direct' for r in rows)} waiting for late cargo, "
                 f"{sum(r['hit'] != 'direct' for r in rows)} hit through their suppliers."
                 + (f" Actions assume the best diversion, to **{best['fallback']['name']}**." if best else ""))
-    st.dataframe(pd.DataFrame([{
-        "#": r["rank"], "Customer": r["customer"], "How hit": r["hit"], "Action": r["action"],
-        "Shipments": ", ".join(r["shipments"]), "Max delay (days)": r["max_delay_days"],
-        "Beyond tolerance": "yes" if r["beyond_tolerance"] else "no",
-        "Cargo value": f"${r['value_usd']:,}" if r["value_usd"] else "",
-    } for r in rows]), hide_index=True, width="stretch")
-    left, right = st.columns([2, 1])
+    counts = {level: sum(r["action"].startswith(level + ":") for r in rows) for level in levels}
+    html(" ".join(f'<span class="rp-level {css}">{level} · {counts[level]}</span>'
+                  for level, css in levels.items() if counts[level]))
+
+    def line(r: dict) -> str:
+        level, _, todo = r["action"].partition(": ")
+        late = f"+{r['max_delay_days']}d" + (" · too late" if r["beyond_tolerance"] else "")
+        value = agent.money(r["value_usd"]) if r["value_usd"] else ""
+        return (f'<tr><td class="rp-n">{r["rank"]}</td><td><span class="rp-level {levels[level]}">{level}</span>'
+                f'</td><td><b>{escape(r["customer"])}</b><br><span class="rp-muted">{escape(r["hit"])} · '
+                f'{escape(", ".join(r["shipments"]))}</span></td><td>{escape(todo)}</td>'
+                f'<td style="white-space:nowrap">{late}<br><span class="rp-muted">{value}</span></td></tr>')
+    head = ('<table class="rp-calls"><tr><th>#</th><th>Level</th><th>Customer</th><th>What to do</th>'
+            '<th>Delay</th></tr>')
+    html(head + "".join(line(r) for r in rows[:8]) + "</table>")
+    if len(rows) > 8:
+        with st.expander(f"The other {len(rows) - 8} customers"):
+            html(head + "".join(line(r) for r in rows[8:]) + "</table>")
+
+    left, right = st.columns([2, 1], vertical_alignment="bottom")
     pick = left.selectbox("Message to", range(len(rows)), key=f"call-{key}",
                           format_func=lambda i: f"{rows[i]['rank']}. {rows[i]['customer']}")
     right.download_button("Download the call list (CSV)", actions.call_list_csv(rows, result["disruption"]),
                           file_name=f"ripple-call-list-{result['disruption'].get('code', 'impact')}.csv",
                           mime="text/csv", key=f"csv-{key}", width="stretch")
-    st.code(actions.message(rows[pick], result["disruption"]), language=None, wrap_lines=True)
+    text = actions.message(rows[pick], result["disruption"])
+    body, _, path = text.rpartition("\n\n" + ("Why we think so: " if rows[pick]["hit"] != "direct"
+                                                else "Route of the delay: "))
+    letter = escape(body.strip()) + (f'\n\n<span class="rp-muted">Route of the delay:</span> '
+                                     f'<code>{escape(path.strip())}</code>' if path else "")
+    html(f'<div class="rp-letter">{letter.replace(chr(10), "<br>")}</div>')
+    with st.expander("Copy the message as plain text"):
+        st.code(text, language=None, wrap_lines=True)
     st.caption("Written from the graph paths, without the LLM: every figure comes from Relate.")
 
 
@@ -921,12 +965,21 @@ def ask_page() -> None:
             left.caption(f"↪ Follow-up of “{out['plan']['follow_up_of']}”: same scenario, with what you changed.")
             right.button("New scenario", on_click=new_scenario, width="stretch")
 
-        if out["results"] and any(r["impacted"] for r in out["results"]):
+        verdict = bool(out["results"]) and any(r["impacted"] for r in out["results"])
+        if verdict:
             show_verdict(out)
         with st.container(border=True):
             html(f'<div class="rp-eyebrow">Ripple\'s analysis · '
                  f'{"written by the LLM from the graph paths" if out["explained_by"] == "llm" else "rule-based"}</div>')
-            st.markdown(out["explanation"])
+            # The verdict above already gives the figures: show the opening, fold the rest.
+            parts = out["explanation"].split("\n\n")
+            if verdict and len(parts) > 3 and not out.get("data_answer"):
+                st.markdown("\n\n".join(parts[:2]))
+                with st.expander(f"Read the full analysis ({len(parts) - 2} more paragraphs: path, ripple, "
+                                 "mitigation)"):
+                    st.markdown("\n\n".join(parts[2:]))
+            else:
+                st.markdown(out["explanation"])
             if out.get("llm_issue"):
                 st.caption(f"The LLM was not used ({out['llm_issue']}): this answer comes from the rule-based "
                            "mode. Every number above still comes from the graph. Check the key in `.env`, "
@@ -950,7 +1003,10 @@ def ask_page() -> None:
         show_under_the_hood(out["results"])
 
         if out["results"]:
-            tab_impact, tab_compare = st.tabs(["Impact", "Graph vs plain RAG"])
+            cmp = run_comparison(question, out["results"], 10) if verdict else None
+            versus = (f"Graph vs plain RAG: {queries.combine(out['results'])['shipments']} vs "
+                      f"{cmp['plain_rag']['shipments_found']}" if cmp else "Graph vs plain RAG")
+            tab_impact, tab_compare = st.tabs(["Impact, tab by tab", versus])
             with tab_impact:
                 if len(out["results"]) > 1:
                     c = queries.combine(out["results"])
@@ -965,7 +1021,7 @@ def ask_page() -> None:
                 for index, result in enumerate(out["results"]):
                     if index:
                         st.divider()
-                    show_result(result, key=str(index))
+                    show_result(result, key=str(index), header=len(out["results"]) > 1 or not verdict)
             with tab_compare:
                 show_comparison(question, out["results"])
     else:
@@ -1003,7 +1059,7 @@ def byod_page() -> None:
     upload = left.file_uploader("Your shipments (CSV)", type="csv")
     if middle.button("Use the sample file", width="stretch"):
         st.session_state["byod_sample"] = True
-    right.download_button("Download the template", sample, "ripple_shipments.csv", "text/csv", width="stretch")
+    right.download_button("Template (CSV)", sample, "ripple_shipments.csv", "text/csv", width="stretch")
     with st.expander("The columns"):
         st.dataframe(pd.DataFrame([{"Column": k, "What": v} for k, v in byod.COLUMN_HELP.items()]),
                      hide_index=True, width="stretch")

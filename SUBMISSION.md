@@ -12,7 +12,8 @@ to seven hops from the event: a graph question, and the test of connected contex
 Ripple is an agent that follows a disruption through a Relate graph, hop by hop. Ask in plain
 English ("Port of Rotterdam closed for 3 days", "the ransomware attack in Korea"): it walks ports,
 routes, vessels, shipments, customers and the companies they supply, plays the ripple on an animated
-map, ranks every late shipment with the exact path behind it, and finds the best diversion. On the
+map, ranks every late shipment with the exact path behind it, finds the best diversion, and says
+who to call first, with a message ready to send to each customer. On the
 same data, plain RAG finds 1 late shipment where the graph finds 29. Upload your own shipments as a
 CSV and the same Cypher runs on your customers. Other agents use it too: over MCP, Claude analyzes,
 simulates and saves a plan, which appears in the app's decision log next to the people's plans.
@@ -21,7 +22,8 @@ A risk radar reads today's real news; a weak-points page closes every port in tu
 ### How we built it
 Python and the embedded Relate engine: multi-hop Cypher with path variables, variable-length
 SUPPLIES chains, date arithmetic, point distances, COLLECT subqueries, full-text and vector indexes
-fused in one SEARCH query, and a shared writable store that the app and MCP agents both write to.
+fused in one SEARCH query, and a shared writable store that the app and MCP agents both write to, each plan in one Relate
+transaction (tested with six agents saving at once).
 Every answer lists the queries Relate ran, replayable in Relate's CLI. Optional LLM (Groq) with a
 deterministic fallback, Streamlit, an MCP server with 13 tools. Claude Code helped as a coding
 assistant.
@@ -32,7 +34,7 @@ as a document and the same hybrid search, and the vessel-outage case shows where
 
 ### Accomplishments that we're proud of
 Every answer is explained by a path. Retrieval is measured on 33 questions (100% hybrid). 208 tests
-run in CI, including one that regenerates the store and checks it matches the committed one.
+run in CI on Linux, macOS and Windows, including one that regenerates the store and checks it matches the committed one.
 
 ### What we learned
 Retrieval finds the starting point; relationships find the consequences.

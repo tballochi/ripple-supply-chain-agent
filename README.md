@@ -16,6 +16,12 @@ A supply chain disruption agent on a <a href="https://relatedb.ai">Relate</a> gr
 
 ![Ripple demo: Rotterdam closed for 3 days](docs/demo.gif)
 
+> **For judges, in 2 minutes:** open the [live demo](https://ripple-supply-chain.streamlit.app)
+> (if Streamlit shows "Zzzz", click *Yes, get this app back up* and wait about 30 seconds), click
+> **Port of Rotterdam closed for 3 days**, then the **Graph vs plain RAG** tab: 29 late shipments
+> found through the graph, 1 by plain RAG on the same data. Then open **Under the hood** to see the
+> Cypher queries Relate ran, and try **the ransomware attack in Korea** (no port named).
+
 ## In 30 seconds
 
 - **Ask in plain English**: "Port of Rotterdam closed for 3 days", "the ransomware attack in Korea",
@@ -315,6 +321,10 @@ tests/                 185 tests
 
 ## AI tools used
 
+- **During development:** [Claude Code](https://claude.com/claude-code) (Anthropic) as a coding
+  assistant, under my direction: I chose the problem, the graph model, the analyses and the
+  architecture, and reviewed every change; Claude Code helped write and refactor code, tests and
+  documentation, and scripted the screen capture of the demo video.
 - **At runtime, optionally:** an LLM through the free tier of Groq (`openai/gpt-oss-120b`), or
   Mistral (`mistral-small-latest`), for planning, explanations and free questions.
 - **Embeddings:** `BAAI/bge-small-en-v1.5`, run locally with fastembed.

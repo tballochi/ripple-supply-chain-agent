@@ -23,7 +23,7 @@ SUPPLIES chains, date arithmetic, point distances, COLLECT subqueries, and full-
 indexes fused in one SEARCH query. Every answer lists the queries Relate ran, with a command to
 replay them in Relate's CLI. Free questions get LLM-written Cypher, refused unless EXPLAIN says
 read-only. An optional free LLM (Groq), a deterministic no-LLM mode, Streamlit and an MCP server
-with 12 tools.
+with 12 tools. Claude Code helped as a coding assistant.
 
 ### Challenges we ran into
 Making the comparison with plain RAG fair rather than a strawman: the baseline gets every record
@@ -52,31 +52,33 @@ minute); in rule-based mode everything is instant.
 
 | Time | On screen | Say |
 |---|---|---|
-| 0:00 to 0:12 | Home page, the title | "When a port closes, the question is who is hit three hops later: which vessels, whose cargo, which customers. That answer is not written in any document. It is in the relationships." |
+| 0:00 to 0:12 | Home page, the title | "When a port closes, who is hit three hops later? Which vessels, whose cargo, which customers. That answer isn't in any document. It's in the relationships." |
 | 0:12 to 0:30 | Click **Port of Rotterdam closed for 3 days**. The verdict card. | "Ripple walks a Relate graph: 29 shipments late, 26 customers, $5.8 million of cargo later than they tolerate. And on the same data, plain RAG finds one." |
-| 0:30 to 0:45 | **Graph vs plain RAG** tab | "That is the whole point. Every record turned into a document, the same word and meaning search: 1 shipment out of 29, 0 of the 9 customers hit through their suppliers. Retrieval finds the start; relationships find the consequences." |
+| 0:30 to 0:45 | **Graph vs plain RAG** tab | "That's the whole point. Same data, same search: plain RAG finds 1 shipment of 29, and none of the 9 customers hit through their suppliers. Retrieval finds the start; relationships find the consequences." |
 | 0:45 to 0:58 | **Impact** tab, **Impact map** | "One closure in Rotterdam, late cargo landing in eleven countries. In green, the way out." |
 | 0:58 to 1:10 | **Mitigation** tab, Hamburg preselected, **Save this plan** | "Divert to Hamburg: 13 shipments rescued, $2.9 million protected. I keep the plan; it is written back to the graph." |
 | 1:10 to 1:22 | Open **Under the hood** | "No number here comes from the language model. Three Cypher queries on Relate, a few milliseconds, and a command to replay each one with Relate's own CLI." |
 | 1:22 to 1:38 | Type **the ransomware attack in Korea** | "No port in the question. Hybrid search finds the news alert, the alert mentions Busan, the graph does the rest: 13 shipments late. Plain RAG: none." |
-| 1:38 to 1:50 | Sidebar: **Network weak points** | "Before anything happens: every port closed in turn, 91 queries in a fraction of a second. Rotterdam is the weakest link." |
-| 1:50 to 2:00 | Home, **Live news** | "And it reads today's real news. Ripple, on Relate. Thanks." |
+| 1:38 to 1:48 | Sidebar: **Network weak points** | "Before anything happens: every port closed in turn, 91 queries in a fraction of a second. Rotterdam is the weakest link." |
+| 1:48 to 2:00 | Claude Code calls Ripple's MCP tools: "Rotterdam is closed for 3 days. Use Ripple: which customers do we call first, and why?" | "And it's an agent for other agents: twelve MCP tools, so Claude asks Ripple directly and gets the paths back. Ripple, on Relate. Thanks." |
 
 ## 3. Checklist: what you do yourself
 
 GitHub
 - [ ] Check the **tests** badge is green on the README.
-- [ ] Add the repo topics `relate` and `relate-neo4j-hackathon` (repo page → About → gear icon).
-- [ ] Add a one-line repo description and the live demo URL in About.
+- [x] Add the repo topics `relate` and `relate-neo4j-hackathon` (repo page → About → gear icon).
+- [x] Add a one-line repo description and the live demo URL in About.
 - [ ] Keep the repo public until judging ends.
 
 Live demo
 - [x] Deploy following [DEPLOY.md](DEPLOY.md): <https://ripple-supply-chain.streamlit.app>
 - [x] Replace the "Live demo: coming soon" line in the README with the URL, commit and push.
-- [ ] Open the app the day judging starts so it is awake.
+- [x] Keep it awake: `.github/workflows/keep-awake.yml` visits it every 6 hours.
+- [ ] Still open it yourself each morning from December 12 to 16.
 
 Video
-- [ ] Record with the script above (QuickTime: File → New Screen Recording), under 2 minutes.
+- [x] Screen capture recorded to the script (scripted with Playwright, the MCP clip with vhs).
+- [ ] Record the voice and camera over it, edit in CapCut, under 2 minutes.
 - [ ] Upload to YouTube as Public or Unlisted, check it plays logged out.
 
 Devpost form

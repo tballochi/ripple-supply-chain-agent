@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.svg" width="112" alt="Ripple logo: a green node and three hops, each smaller than the last"></p>
+<p align="center"><img src="assets/logo.gif" width="112" alt="Ripple logo: a green node, then three hops joined one by one, each smaller than the last"></p>
 
 <h1 align="center">Ripple</h1>
 

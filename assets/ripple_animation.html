@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <style>
-  html, body { margin: 0; background: #000; color: #f2f2f2; font: 14px/1.4 Inter, system-ui, sans-serif; overflow: hidden; }
+  html, body { margin: 0; background: #0F1115; color: #e6e6e6; font: 14px/1.4 Inter, system-ui, sans-serif; overflow: hidden; }
   #wrap { position: relative; height: 100vh; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #panel { position: absolute; left: 14px; top: 12px; max-width: 46%; pointer-events: none; }
@@ -51,7 +51,7 @@ function size() {
   W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 function land() {
-  ctx.fillStyle = '#111'; ctx.strokeStyle = '#343434'; ctx.lineWidth = .6;
+  ctx.fillStyle = '#1E2229'; ctx.strokeStyle = '#3A404A'; ctx.lineWidth = .6;
   for (const f of D.land.features) {
     const g = f.geometry, polys = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates];
     for (const poly of polys) {
@@ -97,7 +97,7 @@ function rings(p, t, color) {
 }
 function label(p, text, color, dy, left) {
   const [x, y] = proj(...p);
-  ctx.font = '600 13px Inter, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.fillStyle = color;
+  ctx.font = '600 13px Inter, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#0F1115'; ctx.fillStyle = color;
   ctx.textAlign = left ? 'right' : 'left';
   const tx = left ? x - 12 : x + 12;
   ctx.strokeText(text, tx, y + dy); ctx.fillText(text, tx, y + dy); ctx.textAlign = 'left';

@@ -59,31 +59,31 @@ st.markdown("""<style>
 .rp-eyebrow {color: #8A8A8A; font-weight: 500; letter-spacing: .06em; text-transform: uppercase;
              font-size: .74rem; margin-bottom: .5rem}
 .rp-hero {display: flex; align-items: center; gap: 40px; margin-bottom: .6rem;
-          padding-bottom: 1.4rem; border-bottom: 1px solid #1C1C1C}
+          padding-bottom: 1.4rem; border-bottom: 1px solid #23272E}
 .rp-hero > div:first-child {flex: 1; min-width: 0}
 .rp-hero svg {flex: none; width: 170px; height: 170px}
-.rp-wordmark {font-size: 1.45rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; color: #FFFFFF}
+.rp-wordmark {font-size: 1.45rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; color: #F5F5F5}
 .rp-title {font-size: 2.6rem; line-height: 1.05; font-weight: 700; letter-spacing: -.035em; margin: 0 0 .8rem;
-           color: #FFFFFF; text-wrap: balance}
+           color: #F5F5F5; text-wrap: balance}
 .rp-title em {font-style: normal; color: #3BD671}
 .rp-lead {color: #A3A3A3; font-size: 1.05rem; max-width: 46rem; margin-bottom: .4rem}
-.rp-grid {display: grid; gap: 1px; margin: .6rem 0 1.6rem; background: #262626; border: 1px solid #262626;
+.rp-grid {display: grid; gap: 1px; margin: .6rem 0 1.6rem; background: #2A2F38; border: 1px solid #2A2F38;
           border-radius: 6px; overflow: hidden}
-.rp-card {background: #000000; padding: 18px 20px}
-.rp-big {font-size: 1.9rem; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; color: #FFFFFF}
+.rp-card {background: #15181E; padding: 18px 20px}
+.rp-big {font-size: 1.9rem; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; color: #F5F5F5}
 .rp-big small {font-size: .95rem; font-weight: 500; color: #6B6B6B}
 .rp-label {color: #E5E5E5; font-weight: 600; margin-top: .35rem}
-.rp-muted {color: #8A8A8A; font-size: .87rem; margin-top: .2rem}
+.rp-muted {color: #9AA0A8; font-size: .87rem; margin-top: .2rem}
 .rp-accent, .rp-good {color: #3BD671}
-.rp-bad {color: #FFFFFF; text-decoration: underline; text-decoration-color: #555; text-underline-offset: 4px}
+.rp-bad {color: #F5F5F5; text-decoration: underline; text-decoration-color: #555; text-underline-offset: 4px}
 .rp-step {display: flex; gap: 12px; align-items: flex-start}
 .rp-num {flex: none; color: #3BD671; font-weight: 600; font-size: .85rem; padding-top: 2px}
-.rp-verdict {background: #000000; border: 1px solid #333333; border-radius: 6px; padding: 22px 24px;
+.rp-verdict {background: #15181E; border: 1px solid #2F3540; border-radius: 6px; padding: 22px 24px;
              margin: .3rem 0 1rem}
 .rp-verdict h3 {margin: 0 0 1rem; font-size: 1.3rem; font-weight: 700; letter-spacing: -.02em}
 .rp-verdict .rp-grid {border: 0; margin: 0; background: transparent; gap: 14px}
 .rp-row {display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 1rem; padding-top: 1rem;
-         border-top: 1px solid #262626; color: #D4D4D4}
+         border-top: 1px solid #2A2F38; color: #D4D4D4}
 .rp-pill {display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: .72rem; font-weight: 600;
           text-transform: uppercase; letter-spacing: .04em}
 .rp-high {background: #FFFFFF; color: #000000}
@@ -100,11 +100,11 @@ body:has([data-testid="stSpinner"]) .stElementContainer[data-stale="true"] {visi
 .rp-inform {border: 1px solid #555555; color: #BDBDBD}
 .rp-warn {border: 1px dashed #777777; color: #BDBDBD}
 .rp-calls {width: 100%; border-collapse: collapse; font-size: .9rem}
-.rp-calls td, .rp-calls th {padding: 7px 10px; border-bottom: 1px solid #1F1F1F; text-align: left;
+.rp-calls td, .rp-calls th {padding: 7px 10px; border-bottom: 1px solid #23272E; text-align: left;
                             vertical-align: top}
 .rp-calls th {color: #8A8A8A; font-weight: 500; font-size: .78rem}
 .rp-calls td.rp-n {color: #6B6B6B; width: 2rem}
-.rp-letter {background: #0B0B0B; border: 1px solid #262626; border-left: 3px solid #3BD671; border-radius: 6px;
+.rp-letter {background: #15181E; border: 1px solid #2A2F38; border-left: 3px solid #3BD671; border-radius: 6px;
             padding: 18px 22px; margin-bottom: .6rem; line-height: 1.55; color: #E5E5E5}
 .rp-letter code {font-size: .8rem; color: #3BD671; background: transparent; white-space: normal}
 @media (max-width: 760px) {.rp-hero svg {display: none} .rp-title {font-size: 2rem}
@@ -225,7 +225,7 @@ GREEN = [59, 214, 113]
 # download, and Streamlit does not substitute its default basemap as it does for an empty style.
 BLANK_STYLE = "data:application/json," + quote(json.dumps({
     "version": 8, "sources": {},
-    "layers": [{"id": "background", "type": "background", "paint": {"background-color": "#000000"}}]}))
+    "layers": [{"id": "background", "type": "background", "paint": {"background-color": "#0F1115"}}]}))
 
 
 @st.cache_data
@@ -239,11 +239,11 @@ def deck(layers: list, lon: float = 20.0, lat: float = 25.0, zoom: float = 0.9) 
     # Scrolling the page must not zoom the map: zoom with the + and - buttons or a double click.
     view = pdk.View(type="MapView", controller={"scrollZoom": False, "dragPan": True, "doubleClickZoom": True},
                     repeat=False)
-    ground = pdk.Layer("GeoJsonLayer", land(), filled=True, stroked=True, get_fill_color=[17, 17, 17],
-                       get_line_color=[52, 52, 52], line_width_min_pixels=0.6)
+    ground = pdk.Layer("GeoJsonLayer", land(), filled=True, stroked=True, get_fill_color=[30, 34, 41],
+                       get_line_color=[58, 64, 74], line_width_min_pixels=0.6)
     return pdk.Deck(layers=[ground, *layers], views=[view], map_provider="carto", map_style=BLANK_STYLE,
                     initial_view_state=pdk.ViewState(longitude=lon, latitude=lat, zoom=zoom, pitch=0),
-                    tooltip={"html": "{tip}", "style": {"backgroundColor": "#0E0E0E", "color": "#F2F2F2",
+                    tooltip={"html": "{tip}", "style": {"backgroundColor": "#171A20", "color": "#E6E6E6",
                                                         "fontSize": "13px", "borderRadius": "4px",
                                                         "border": "1px solid #333"}})
 
@@ -554,10 +554,10 @@ def show_mitigation(result: dict, key: str, store: str = "") -> None:
 
 # ------------------------------------------------------------------- sidebar
 with st.sidebar:
-    # The logo (assets/make_logo.py) inlined as SVG so it stays sharp.
-    logo = base64.b64encode((ASSETS / "logo.svg").read_bytes()).decode()
+    # The logo drawn hop by hop on load (assets/make_logo_animated.py), inlined so it stays sharp.
+    logo = base64.b64encode((ASSETS / "logo_animated.svg").read_bytes()).decode()
     html(f'<div style="display:flex;align-items:center;gap:12px;margin:.2rem 0 .3rem">'
-         f'<img src="data:image/svg+xml;base64,{logo}" width="46" alt="">'
+         f'<img src="data:image/svg+xml;base64,{logo}" width="44" alt="">'
          f'<div><div class="rp-wordmark">Ripple</div>'
          f'<div class="rp-muted" style="margin:0">Disruption agent on a Relate graph</div></div></div>')
     st.radio("Page", PAGES, key="page", label_visibility="collapsed")

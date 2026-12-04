@@ -6,7 +6,7 @@ import json
 # One shade per node label, reused in every graph drawing: the disrupted port
 # in white, the hops in greys, the customers it reaches in green.
 COLORS = {"Port": "#F5F5F5", "Route": "#5C5C5C", "Vessel": "#3D3D3D",
-          "Shipment": "#262626", "Customer": "#0B0B0B"}
+          "Shipment": "#262626", "Customer": "#15181E"}
 # Text and outline colours where they differ from the default (white, grey).
 TEXT = {"Port": "#000000", "Customer": "#3BD671"}
 BORDER = {"Customer": "#3BD671"}

@@ -4,7 +4,7 @@
 
 ### Inspiration
 When a port closes, the cost lands far away: Baltimore was shut for 11 weeks in 2024, and Red Sea
-attacks halved Suez trade the same year. The planner's question is not "what do the news say about
+attacks halved Suez trade in early 2024. The planner's question is not "what do the news say about
 Rotterdam?" but "whose goods are on which ship, and who is waiting for them?". The answer is three
 to seven hops from the event: a graph question, and the test of connected context.
 

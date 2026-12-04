@@ -235,6 +235,7 @@ Relate is visible in the app, not only behind it:
 |---|---|
 | Embedded store, directory layout with the readable JSON codec, opened read-only by the app | `ripple/db.py`, `data/ripple.relate` |
 | A second, writable copy for memory and decisions, read while another session writes | `ripple/workspace.py` |
+| Transactions (`autocommit = False`, `commit`, `rollback`) and the writer lock, so the app and MCP agents share one graph safely | `ripple/workspace.py`, `tests/test_workspace.py` |
 | Multi-hop pattern with a path variable, `nodes(p)`, `relationships(p)`, `startNode()` to return the explanation | `ripple/queries.py` |
 | Variable-length path `-[:SUPPLIES*1..3]->` with `length(p)` | `ripple/queries.py` |
 | `CREATE VECTOR INDEX`, `CREATE FULLTEXT INDEX`, `SEARCH ... SCORE AS`, fused in `CALL () { ... UNION ALL ... }` | `ripple/db.py`, `ripple/retrieval.py` |
@@ -266,7 +267,12 @@ calling agent can explain its answer too.
 `save_plan` lets an agent act, not only read: it keeps a diversion as a `Plan` node in the shared
 workspace graph, marked `saved_by: "agent via MCP"` with the agent's one-line reason. The app's
 decision log shows it next to the plans people keep there. The app and the MCP server are separate
-processes writing to the same Relate store, one writer at a time.
+processes writing to the same Relate store. Relate lets one writer in at a time (the others wait
+for its lock), and each plan is written as **one Relate transaction** (`autocommit = False`, then
+`commit()` or `rollback()`): the `Plan` node and all its `RESCUES` links land together, or not at
+all if a port or shipment is missing. A test starts six agents in six processes saving plans at the
+same moment and checks that all six are there, each with all its links
+(`tests/test_workspace.py`).
 
 Relate's own MCP server also serves the same store, read-only (`read_cypher` with a `statement`
 argument, and `get_schema`; writes are refused). It needs the

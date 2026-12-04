@@ -16,8 +16,10 @@ ports, shipments and customers:
     (:Plan)-[:DIVERTS_TO]->(:Port)        the fallback port
     (:Plan)-[:RESCUES {before, after}]->(:Shipment)
   A plan records who saved it (saved_by): a person in the app, or another
-  agent through the MCP server. Both write to the same graph, one writer at a
-  time, and each sees the other's plans in the decision log.
+  agent through the MCP server. Both write to the same graph. Relate lets one
+  writer in at a time (others wait for the lock), and each plan is written in
+  one transaction: the Plan and all its RESCUES links are committed together,
+  or rolled back together, so agents never see half a plan or lose each other's.
 
 If the committed data changes (python -m ripple.generate), the copy no longer
 matches it and is rebuilt from scratch, dropping its plans, episodes and live alerts.
@@ -78,15 +80,40 @@ def ensure() -> Path:
     return where
 
 
-def _open(read_only: bool = False, attempts: int = 20):
-    """One writer at a time: wait a little if another session is writing."""
-    for attempt in range(attempts):
+def _open(read_only: bool = False, timeout: float = 15.0):
+    """One writer at a time: if another session (the app, an MCP agent) holds
+    Relate's writer lock, wait for it, with a growing back-off, up to timeout."""
+    deadline, pause = time.monotonic() + timeout, 0.02
+    while True:
         try:
             return relate.connect(str(path()), read_only=read_only)
         except relate.OperationalError as error:
-            if "lock" not in str(error).lower() or attempt == attempts - 1:
+            if "lock" not in str(error).lower() or time.monotonic() > deadline:
                 raise
-            time.sleep(0.1)
+            time.sleep(pause)
+            pause = min(pause * 1.6, 0.3)
+
+
+def _transaction(steps) -> None:
+    """Run write steps as one Relate transaction. Each step is (cypher, params,
+    check); check(rows) returns an error message or None. Any error rolls the
+    whole transaction back, so nothing is half-written."""
+    ensure()
+    conn = _open()
+    try:
+        conn.autocommit = False
+        try:
+            for cypher, params, check in steps:
+                rows = [dict(r) for r in conn.execute(cypher, params)]
+                problem = check(rows) if check else None
+                if problem:
+                    raise RuntimeError(problem)
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+    finally:
+        conn.close()  # checkpoints: the committed change is on disk
 
 
 def _write(cypher: str, params: dict) -> None:
@@ -163,24 +190,34 @@ def save_plan(sim: dict, question: str, saved_by: str = "app", reason: str = "")
     plan_id = "P-" + uuid.uuid4().hex[:8]
     rescued = [{"shipment": r["shipment"], "before": r["delay_before"], "after": r["delay_after"]}
                for r in sim["shipments"] if r["delay_after"] < r["delay_before"]]
-    _write("""
+    params = {
+        "id": plan_id, "question": question, "at": datetime.now(UTC), "saved_by": saved_by, "reason": reason,
+        "closed": sim["closed"]["code"], "fallback": sim["fallback"]["code"], "days": sim["closed"]["days"],
+        "rescued_count": len(rescued), "breaches": sim["breaches_avoided"],
+        "value": sim["value_protected_usd"], "sea_km": sim["extra_sea_km"], "road_km": sim["extra_road_km"],
+        "rows": rescued,
+    }
+    # One transaction: the plan, then its links; if a port or a shipment is
+    # missing, the whole plan is rolled back instead of being saved half-linked.
+    _transaction([
+        ("""
         MATCH (closed:Port {code: $closed}), (fallback:Port {code: $fallback})
         CREATE (pl:Plan {id: $id, question: $question, created_at: $at, days: $days,
                          saved_by: $saved_by, reason: $reason,
                          shipments_rescued: $rescued_count, breaches_avoided: $breaches,
                          value_protected_usd: $value, extra_sea_km: $sea_km, extra_road_km: $road_km}),
                (pl)-[:DIVERTS_FROM]->(closed), (pl)-[:DIVERTS_TO]->(fallback)
-        WITH pl
+        RETURN pl.id AS id
+        """, params, lambda rows: None if rows else "unknown port in the plan"),
+        ("""
+        MATCH (pl:Plan {id: $id})
         UNWIND $rows AS row
         MATCH (s:Shipment {id: row.shipment})
         CREATE (pl)-[:RESCUES {delay_before: row.before, delay_after: row.after}]->(s)
-    """, {
-        "id": plan_id, "question": question, "at": datetime.now(UTC), "saved_by": saved_by, "reason": reason,
-        "closed": sim["closed"]["code"], "fallback": sim["fallback"]["code"], "days": sim["closed"]["days"],
-        "rescued_count": len(rescued), "breaches": sim["breaches_avoided"],
-        "value": sim["value_protected_usd"], "sea_km": sim["extra_sea_km"], "road_km": sim["extra_road_km"],
-        "rows": rescued,
-    })
+        RETURN count(*) AS linked
+        """, params, lambda rows: None if (rows[0]["linked"] if rows else 0) == len(rescued)
+            else "a rescued shipment is not in the graph"),
+    ])
     return plan_id
 
 

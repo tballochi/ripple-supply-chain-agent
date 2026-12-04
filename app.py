@@ -19,6 +19,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from ripple import (
+    actions,
     agent,
     byod,
     db,
@@ -340,11 +341,14 @@ def show_result(result: dict, key: str, store: str = "") -> None:
 
     closure = d["kind"] == "port_closure"
     tabs = st.tabs((["The ripple"] if closure else []) + ["Impact map", "Impacted shipments", "Impact graph",
-                   "Ripple effect", "Mitigation" if closure else "Alternatives"])
+                   "Ripple effect", "Mitigation" if closure else "Alternatives", "Who to call"])
     if closure:
         with tabs[0]:
             show_ripple_animation(result, store)
-    tab_map, tab_list, tab_graph, tab_downstream, tab_mitigation = tabs[-5:]
+    tab_map, tab_list, tab_graph, tab_downstream, tab_mitigation, tab_calls = tabs[-6:]
+
+    with tab_calls:
+        show_call_list(result, key)
 
     with tab_map:
         show_impact_map(result, store)
@@ -421,6 +425,34 @@ def show_result(result: dict, key: str, store: str = "") -> None:
             st.info("No alternative port within range in the graph.")
         else:
             st.info("A vessel outage has no fallback port to simulate.")
+
+
+def show_call_list(result: dict, key: str) -> None:
+    """The planner's next step: every affected customer, most urgent first,
+    with what to do and a message to send, all built from the graph paths."""
+    rows = actions.call_list(result)
+    if not rows:
+        st.info("No customer is affected.")
+        return
+    best = result.get("best_diversion")
+    st.markdown(f"**{len(rows)} customers to contact**, most urgent first: "
+                f"{sum(r['hit'] == 'direct' for r in rows)} waiting for late cargo, "
+                f"{sum(r['hit'] != 'direct' for r in rows)} hit through their suppliers."
+                + (f" Actions assume the best diversion, to **{best['fallback']['name']}**." if best else ""))
+    st.dataframe(pd.DataFrame([{
+        "#": r["rank"], "Customer": r["customer"], "How hit": r["hit"], "Action": r["action"],
+        "Shipments": ", ".join(r["shipments"]), "Max delay (days)": r["max_delay_days"],
+        "Beyond tolerance": "yes" if r["beyond_tolerance"] else "no",
+        "Cargo value": f"${r['value_usd']:,}" if r["value_usd"] else "",
+    } for r in rows]), hide_index=True, width="stretch")
+    left, right = st.columns([2, 1])
+    pick = left.selectbox("Message to", range(len(rows)), key=f"call-{key}",
+                          format_func=lambda i: f"{rows[i]['rank']}. {rows[i]['customer']}")
+    right.download_button("Download the call list (CSV)", actions.call_list_csv(rows, result["disruption"]),
+                          file_name=f"ripple-call-list-{result['disruption'].get('code', 'impact')}.csv",
+                          mime="text/csv", key=f"csv-{key}", width="stretch")
+    st.code(actions.message(rows[pick], result["disruption"]), language=None, wrap_lines=True)
+    st.caption("Written from the graph paths, without the LLM: every figure comes from Relate.")
 
 
 def run_diversion(result: dict, fallback: str, store: str = "") -> dict:
@@ -690,7 +722,9 @@ def show_decision_log() -> None:
         return
     st.subheader("Decision log")
     st.caption("Diversions kept here or by other agents through the MCP server (`save_plan`), stored as "
-               "Plan nodes in the shared workspace graph and linked to the ports and the shipments they rescue.")
+               "Plan nodes in the shared workspace graph and linked to the ports and the shipments they rescue. "
+               "Each plan is one Relate transaction: committed whole or rolled back, so agents writing at the "
+               "same time never lose or half-write each other's plans.")
     st.dataframe(pd.DataFrame([{
         "Plan": p["id"], "Saved": f"{p['created_at']:%d %b %H:%M}",
         "Saved by": "agent, via MCP" if p["saved_by"] != "app" else "you, in the app",

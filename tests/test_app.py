@@ -193,3 +193,11 @@ def test_own_data_page_runs_on_the_sample(tmp_path, monkeypatch):
     assert not page.exception
     metrics = {m.label: m.value for m in page.metric}
     assert int(metrics["Shipments late"]) > 0
+
+
+def test_who_to_call_tab_ranks_customers_and_writes_a_message():
+    page = render("Port of Rotterdam closed for 3 days")
+    assert "Who to call" in {t.label for t in page.tabs}
+    assert any("Tessera Retail" in c.value for c in page.code)
+    page.selectbox(key="call-0").set_value(1).run()
+    assert not page.exception and any("Solvane Distribution" in c.value for c in page.code)

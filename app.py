@@ -927,6 +927,10 @@ def ask_page() -> None:
             html(f'<div class="rp-eyebrow">Ripple\'s analysis · '
                  f'{"written by the LLM from the graph paths" if out["explained_by"] == "llm" else "rule-based"}</div>')
             st.markdown(out["explanation"])
+            if out.get("llm_issue"):
+                st.caption(f"The LLM was not used ({out['llm_issue']}): this answer comes from the rule-based "
+                           "mode. Every number above still comes from the graph. Check the key in `.env`, "
+                           "or turn off \"Use LLM\" in the sidebar.")
         if out.get("data_answer") and len(out["data_answer"]["rows"]) > 10:
             with st.expander(f"All {len(out['data_answer']['rows'])} rows"):
                 st.dataframe(pd.DataFrame(out["data_answer"]["rows"]), hide_index=True, width="stretch")
@@ -1003,8 +1007,9 @@ def byod_page() -> None:
     with st.expander("The columns"):
         st.dataframe(pd.DataFrame([{"Column": k, "What": v} for k, v in byod.COLUMN_HELP.items()]),
                      hide_index=True, width="stretch")
-        st.caption("Ports: one of the graph's 30 real ports, by name or UN/LOCODE. The sample's companies "
-                   "and vessels are invented.")
+        st.caption("Ports: one of the graph's 30 real ports, by name or UN/LOCODE, or any other port with its "
+                   "position given once in a schedule, e.g. Gdansk (54.40 18.67) 2027-01-05: it joins the graph "
+                   "with NEAR links to the ports within 1,500 km. The sample's companies and vessels are invented.")
     if upload is not None:
         text, source = upload.getvalue().decode("utf-8", errors="replace"), upload.name
     elif st.session_state.get("byod_sample"):

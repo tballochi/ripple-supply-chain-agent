@@ -70,6 +70,8 @@ def chat(system: str, user: str, as_json: bool = False) -> str:
         raise LLMError(f"network error ({type(error).__name__})") from error
     if response.status_code == 429:
         raise LLMError("rate limit of the free tier reached, try again in a minute")
+    if response.status_code in (401, 403):
+        raise LLMError(f"{provider()} refused the API key (HTTP {response.status_code})")
     if response.status_code >= 400:
         raise LLMError(f"HTTP {response.status_code} from {provider()}")
     return response.json()["choices"][0]["message"]["content"]

@@ -1,0 +1,4 @@
+# The Relate store is read byte for byte: Git must never convert its line
+# endings (on Windows, a lock file ending in CRLF is refused by Relate).
+data/ripple.relate/** -text
+*.relate/** -text

@@ -17,8 +17,11 @@ One CSV, one row per shipment that is not delivered yet:
   destination      port where it is unloaded (a later call)
   supplies         optional: customers this customer supplies, separated by ";"
 
-The ports must be among the graph's 30 real ports (name or UN/LOCODE). The
-file becomes a separate Relate store with the same model as the demo graph
+A port of the graph's 30 real ones is written by name or UN/LOCODE. Any other
+port gets its position once, in a schedule: "Gdansk (54.40 18.67) 2027-01-05";
+later mentions can use the name alone. It joins the graph with NEAR links to
+every port within 1,500 km, as in the demo graph, so it can be a fallback too.
+The file becomes a separate Relate store with the same model as the demo graph
 (Port, Route, Vessel, Shipment, Customer, Product; CALLS_AT, SAILS, NEAR,
 ON_VESSEL, ORIGIN, DESTINATION, FOR, CONTAINS, SUPPLIES), so the same Cypher
 queries answer "what if this port closes?" on your data.
@@ -36,6 +39,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import db, mitigation, queries, workspace
+from .generate import NEAR_KM, haversine_km
 
 COLUMNS = ["shipment", "customer", "customer_country", "customer_tier", "tolerance_days", "priority",
            "value_usd", "product", "vessel", "schedule", "origin", "destination", "supplies"]
@@ -50,7 +54,8 @@ COLUMN_HELP = {
     "value_usd": "value of the cargo",
     "product": "what is in it",
     "vessel": "the vessel it sails on",
-    "schedule": "the vessel's port calls with dates, in order: Shanghai 2026-12-20; Singapore 2026-12-25; ...",
+    "schedule": "the vessel's port calls with dates, in order: Shanghai 2026-12-20; Singapore 2026-12-25; ... "
+                "A port outside the graph's 30 gets its position once: Gdansk (54.40 18.67) 2027-01-05",
     "origin": "port where it is loaded (a call of the schedule)",
     "destination": "port where it is unloaded (a later call)",
     "supplies": "optional: companies this customer supplies, separated by ;",
@@ -127,11 +132,24 @@ def parse(text: str) -> dict:
     if len(rows) > MAX_ROWS:
         raise ImportError_([f"{len(rows)} rows: at most {MAX_ROWS} per file."])
 
-    def port(name: str, line: int) -> str | None:
-        code = by_key.get(name.strip().lower())
+    new_ports: dict[str, dict] = {}
+
+    def port(name: str, line: int, lat: str | None = None, lon: str | None = None) -> str | None:
+        key = name.strip().lower()
+        code = by_key.get(key)
+        if lat is not None and code is None:
+            la, lo = float(lat), float(lon)
+            if not (-90 <= la <= 90 and -180 <= lo <= 180):
+                problems.append(f"line {line}: position of '{name.strip()}' is outside the map")
+                return None
+            code = "X-" + slug(name)[:20].upper()
+            new_ports[code] = {"code": code, "name": name.strip(), "country": "", "region": "your data",
+                               "lat": la, "lon": lo, "position_source": "your file"}
+            by_key[key] = code
         if code is None:
-            problems.append(f"line {line}: unknown port '{name.strip()}' (use one of: "
-                            f"{', '.join(sorted(p['name'] for p in ports))})")
+            problems.append(f"line {line}: unknown port '{name.strip()}': use one of the graph's ports "
+                            f"({', '.join(sorted(p['name'] for p in ports))}), or give its position once in "
+                            f"a schedule, e.g. '{name.strip()} (54.40 18.67) 2027-01-05'")
         return code
 
     schedules, customers, supplies, products, shipments, contains = {}, {}, [], {}, [], []
@@ -142,16 +160,17 @@ def parse(text: str) -> dict:
             continue
         calls = []
         for part in [p for p in r["schedule"].split(";") if p.strip()]:
-            m = re.fullmatch(r"\s*(.+?)\s+(\d{4}-\d{2}-\d{2})\s*", part)
+            m = re.fullmatch(r"\s*(.+?)\s*(?:\(\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*\))?"
+                             r"\s+(\d{4}-\d{2}-\d{2})\s*", part)
             if not m:
                 problems.append(f"line {line}: schedule entry '{part.strip()}' should be 'Port YYYY-MM-DD'")
                 continue
             try:
-                when = date.fromisoformat(m[2])
+                when = date.fromisoformat(m[4])
             except ValueError:
-                problems.append(f"line {line}: '{m[2]}' is not a valid date")
+                problems.append(f"line {line}: '{m[4]}' is not a valid date")
                 continue
-            calls.append((port(m[1], line), when))
+            calls.append((port(m[1], line, m[2], m[3]), when))
         if len(calls) < 2 or any(c is None for c, _ in calls):
             if len(calls) < 2:
                 problems.append(f"line {line}: the schedule needs at least two port calls")
@@ -212,7 +231,7 @@ def parse(text: str) -> dict:
         if a != b:
             edges.append({"a": a, "b": b})
 
-    names = {p["code"]: p["name"] for p in ports}
+    names = {p["code"]: p["name"] for p in ports} | {c: p["name"] for c, p in new_ports.items()}
     routes, calls_rows, vessels = [], [], []
     for vessel, calls in schedules.items():
         start = calls[0][1]
@@ -225,7 +244,7 @@ def parse(text: str) -> dict:
     used = {c["port"] for c in calls_rows}
     return {"routes": routes, "calls": calls_rows, "vessels": vessels, "customers": list(customers.values()),
             "supplies": [dict(t) for t in {tuple(e.items()) for e in edges}], "products": list(products.values()),
-            "shipments": shipments, "contains": contains,
+            "shipments": shipments, "contains": contains, "new_ports": list(new_ports.values()),
             "ports_used": sorted(used), "first_day": min(d for c in schedules.values() for _, d in c),
             "last_day": max(d for c in schedules.values() for _, d in c)}
 
@@ -243,6 +262,13 @@ def build(text: str) -> Path:
         data["near"] = [dict(r) for r in conn.execute(NEAR)]
     finally:
         conn.close()
+    # Ports from the file: NEAR every port within reach, as in the demo graph.
+    for i, new in enumerate(data["new_ports"]):
+        for other in data["ports"] + data["new_ports"][:i]:
+            km = haversine_km(new["lat"], new["lon"], other["lat"], other["lon"])
+            if km <= NEAR_KM:
+                data["near"].append({"a": new["code"], "b": other["code"], "km": round(km)})
+    data["ports"] += data["new_ports"]
     tmp = where.with_suffix(".tmp")
     if tmp.exists():
         shutil.rmtree(tmp)

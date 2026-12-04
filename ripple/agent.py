@@ -334,6 +334,7 @@ def answer(conn, question: str, use_llm: bool | None = None, previous: dict | No
                     or ", ".join(v["name"] for v in found["vessels"])
                     or (found.get("area") and f"area {found['area']['name']}, no port inside")
                     or "no entity matched"))
+    llm_issue = None  # why the LLM was not used, shown to the user
     plan, planned_by = plan_follow_up(question, found, previous), "follow-up rules"
     if plan:
         steps.append(f"Follow-up of: {previous['question']}")
@@ -342,6 +343,7 @@ def answer(conn, question: str, use_llm: bool | None = None, previous: dict | No
         try:
             plan = plan_with_llm(conn, question, found)
         except Exception as error:
+            llm_issue = llm_issue or llm_reason(error)
             steps.append(f"LLM planning failed ({llm_reason(error)}), using rules")
     if plan is None:
         plan, planned_by = plan_with_rules(question, found), "rules"
@@ -370,6 +372,8 @@ def answer(conn, question: str, use_llm: bool | None = None, previous: dict | No
             data_answer = lookup.ask(conn, question)
             steps.append(f"Free question: LLM-written Cypher returned {len(data_answer['rows'])} row(s)")
         except (lookup.QueryRefused, llm.LLMError, ValueError) as error:
+            if isinstance(error, llm.LLMError):
+                llm_issue = llm_issue or llm_reason(error)
             steps.append(f"Free question not answered ({llm_reason(error)})")
     if data_answer:
         explained_by = "llm"
@@ -392,6 +396,7 @@ def answer(conn, question: str, use_llm: bool | None = None, previous: dict | No
             try:
                 explanation, explained_by = explain_with_llm(results, plan), "llm"
             except Exception as error:
+                llm_issue = llm_issue or llm_reason(error)
                 steps.append(f"LLM explanation not used ({llm_reason(error)}), using rules")
         if explanation is None:
             explanation = explain_with_rules(results, plan)
@@ -399,7 +404,7 @@ def answer(conn, question: str, use_llm: bool | None = None, previous: dict | No
 
     out = {"question": question, "planned_by": planned_by, "explained_by": explained_by,
            "plan": plan, "retrieval": found, "results": results, "data_answer": data_answer,
-           "explanation": explanation, "steps": steps, "earlier": []}
+           "explanation": explanation, "steps": steps, "earlier": [], "llm_issue": llm_issue}
     if remember and results:
         try:
             out["earlier"] = workspace.recall(plan["ports"], plan["vessels"])

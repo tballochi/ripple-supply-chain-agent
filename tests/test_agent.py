@@ -212,3 +212,20 @@ def test_free_question_refuses_a_write(conn, monkeypatch):
 def test_free_question_needs_the_llm(conn):
     out = agent.answer(conn, "which customers buy sneakers?", use_llm=False)
     assert out["data_answer"] is None and "need the LLM mode" in out["explanation"]
+
+
+def test_a_refused_llm_key_falls_back_to_rules_and_says_why(monkeypatch):
+    from ripple import llm
+
+    def refuse(*args, **kwargs):
+        raise llm.LLMError("groq refused the API key (HTTP 401)")
+    monkeypatch.setattr(llm, "chat", refuse)
+    monkeypatch.setattr(llm, "available", lambda: True)  # a key is set, but the provider refuses it
+    conn = db.connect()
+    try:
+        out = agent.answer(conn, "Port of Rotterdam closed for 3 days", use_llm=True)
+    finally:
+        conn.close()
+    assert out["planned_by"] == "rules" and out["explained_by"] == "rules"
+    assert out["results"][0]["summary"]["shipments"] == 29
+    assert "refused the API key" in out["llm_issue"]

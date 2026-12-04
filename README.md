@@ -344,7 +344,7 @@ tests/                 196 tests
 - **Synthetic network, real ports and news.** Port positions come from open data and the live
   radar reads real events, but routes, vessels, shipments and customers are invented: no public
   source says whose cargo is on which ship. A company has that data: the **Your own data** page
-  runs the same analysis on its shipments (one CSV; ports must be among the graph's 30). Real events are simulated on the network as it stands
+  runs the same analysis on its shipments (one CSV; a port outside the graph's 30 is added with its position, e.g. `Gdansk (54.40 18.67)`). Real events are simulated on the network as it stands
   on its fixed "today", 1 December 2026, so every run gives the same answers to the same news.
 - **Live news matching is simple.** A headline counts when it names a port of the graph (or a
   known alias such as Long Beach for Los Angeles) and a disruption word; "looms", "could" or

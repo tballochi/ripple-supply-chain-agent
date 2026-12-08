@@ -92,6 +92,8 @@ The last row is the honest control: a vessel's shipments are one hop away, so pl
 too. It still cannot reach the companies those customers supply, or explain why.
 Reproduce it: `python -m ripple.plain_rag "Port of Rotterdam closed for 3 days"`.
 
+![Graph vs plain RAG on the same data: 29 late shipments against 1](docs/graph-vs-rag.png)
+
 **Retrieval is measured too.** `python -m ripple.evaluate` runs 33 questions with known answers:
 
 | Set-up | Port or vessel named | Country, sea area, radius | News incident, no port named | Pasted headline | Off-topic (must find nothing) | **All** |
@@ -160,7 +162,7 @@ Or open the app with no question: the **risk radar** lists today's alerts by exp
 **Analyze** button. Switch it to **Live news** for today's real events (needs internet; free
 sources, no key): `python -m ripple.live` does the same in the terminal.
 
-![Live radar: real headlines simulated on the graph](docs/live-radar.jpg)
+![Live radar: real headlines simulated on the graph](docs/live-radar.png)
 
 ## What it does
 
@@ -254,7 +256,7 @@ Relate is visible in the app, not only behind it:
 
 | ![Network weak points](docs/weak-points.png) | ![Inside the graph](docs/inside-graph.png) |
 |---|---|
-| ![Under the hood: the Cypher behind an answer](docs/under-the-hood.png) | ![Impact map](docs/impact-map.png) |
+| ![Under the hood: the Cypher behind an answer](docs/under-the-hood.png) | ![Who to call: customers ranked, the action for each, a message ready to send](docs/who-to-call.png) |
 
 | Relate feature | Where |
 |---|---|

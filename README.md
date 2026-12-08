@@ -15,7 +15,7 @@ must know within the hour which customers to call, in what order, and what to pr
 
 <p align="center">
 <a href="https://github.com/tballochi/ripple-supply-chain-agent/actions/workflows/tests.yml"><img src="https://github.com/tballochi/ripple-supply-chain-agent/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
-· <b>Live demo:</b> <a href="https://ripple-supply-chain.streamlit.app">ripple-supply-chain.streamlit.app</a> · <b>Video:</b> <i>coming soon</i> · Relate by Neo4j Hackathon
+· <b>Live demo:</b> <a href="https://ripple-supply-chain.streamlit.app">ripple-supply-chain.streamlit.app</a> · <b>Video (2 min):</b> <a href="https://youtu.be/o9d0Nr-Q50Q">youtu.be/o9d0Nr-Q50Q</a> · Relate by Neo4j Hackathon
 </p>
 
 ![Ripple demo: Rotterdam closed for 3 days](docs/demo.gif)

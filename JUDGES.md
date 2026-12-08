@@ -3,6 +3,7 @@
 Where to look for each judging criterion. Everything below works in the
 [live demo](https://ripple-supply-chain.streamlit.app) with no key and no install
 (if Streamlit shows "Zzzz", click *Yes, get this app back up* and wait about 30 seconds).
+The [2-minute video](https://youtu.be/o9d0Nr-Q50Q) shows the same path.
 
 ## The 5-minute path
 
